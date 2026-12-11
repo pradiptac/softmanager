@@ -11,8 +11,9 @@ Internal company platform for software licensing, device activation, entitlement
 | 0 | Cloudflare / Rust feasibility PoC | Complete (local + remote) |
 | 1 | Monorepo foundation | Complete (PR stack) |
 | 2 | Database schema & migrations | Complete (PR stack) |
-| 3 | API contracts / OpenAPI | In progress on this branch |
-| 4+ | Admin auth → licensing → SDKs → production | Not started |
+| 3 | API contracts / OpenAPI | Complete (PR stack) |
+| 4 | Admin authentication & RBAC | In progress on this branch |
+| 5+ | Products/customers → licensing → SDKs | Not started |
 
 **Live API Worker:** https://softmanager-api.technoware.workers.dev
 

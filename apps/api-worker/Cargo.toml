@@ -11,6 +11,7 @@ crate-type = ["cdylib"]
 
 [dependencies]
 api-contracts = { path = "../../crates/api-contracts" }
+auth-core = { path = "../../crates/auth-core" }
 crypto-core = { path = "../../crates/crypto-core" }
 hex = "0.4"
 serde = { workspace = true }

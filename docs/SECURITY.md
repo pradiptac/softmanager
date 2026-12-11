@@ -1,7 +1,5 @@
 # Security
 
-Phase 1 foundation notes. Full auth/MFA and key management land in Phases 4 and 8.
-
 ## Principles
 
 - Private signing keys never leave the Worker secret store / KMS path.
@@ -9,6 +7,28 @@ Phase 1 foundation notes. Full auth/MFA and key management land in Phases 4 and 
 - License keys are never stored in plaintext (Phase 6).
 - Server-side authorization is authoritative.
 - Separate secrets per environment (dev / staging / prod).
+
+## Administrator authentication (Phase 4)
+
+| Control | Implementation |
+| --- | --- |
+| Passwords | Argon2id via `auth-core` (`hash_password` / `verify_password`) |
+| Sessions | Opaque token in `HttpOnly; Secure; SameSite=Strict` cookie `softmanager_session`; only SHA-256 hash stored in `admin_sessions` |
+| MFA | TOTP (RFC 6238) when `admin_users.mfa_enabled=1`; secret in `mfa_secret` (never returned to clients) |
+| Login rate limit | `login_attempts` table — 10 failures / 15 minutes / email |
+| RBAC | Role codes → permission codes; `auth_core::has_permission`; enforced in handlers via `require_permission` |
+| Audit | `admin.login` events in `audit_logs` (no passwords/tokens) |
+| Password reset | Table `password_reset_tokens` reserved; short-lived hashed tokens (handler wiring follows) |
+
+### Roles (least privilege)
+
+- `super_admin` — full listed permissions including `admins.write`
+- `license_admin` — products.read, licenses.read/write, audit.read
+- `release_manager` — products.read, releases.write, audit.read
+- `support_operator` — products.read, licenses.read, audit.read
+- `auditor` — read-only
+
+Dev seed user: `admin@example.test` / `ChangeMe-Dev-Only!` (local/dev only).
 
 ## Logging
 

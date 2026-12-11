@@ -21,6 +21,7 @@ Foreign keys: migrations emit `PRAGMA foreign_keys = ON`. Application connection
 | --- | --- |
 | `0001_poc_kv.sql` | Phase 0 feasibility table (`poc_kv`) |
 | `0002_core_schema.sql` | Full Phase 2 domain schema |
+| `0003_admin_auth_extensions.sql` | MFA secret column, password reset tokens, login_attempts |
 
 Apply:
 

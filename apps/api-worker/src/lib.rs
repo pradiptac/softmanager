@@ -1,7 +1,10 @@
 //! API Worker HTTP edge.
 //!
 //! Phase 0–1: health + D1/R2/crypto feasibility routes.
+//! Phase 4: admin auth (login/logout/MFA/me).
 //! Business logic stays in `crates/*`; handlers only adapt HTTP ↔ domain.
+
+mod admin_auth;
 
 use api_contracts::HealthResponse;
 use crypto_core::{sha256_hex, verify, KeyPair};
@@ -40,9 +43,13 @@ async fn fetch(req: Request, env: Env, _ctx: Context) -> Result<Response> {
             Response::from_json(&HealthResponse {
                 status: "ok".into(),
                 service: "softmanager-api".into(),
-                phase: "3".into(),
+                phase: "4".into(),
             })
         })
+        .post_async("/api/v1/admin/auth/login", admin_auth::login)
+        .post_async("/api/v1/admin/auth/logout", admin_auth::logout)
+        .post_async("/api/v1/admin/auth/mfa/verify", admin_auth::mfa_verify)
+        .get_async("/api/v1/admin/auth/me", admin_auth::me)
         .get_async("/poc/d1", |_req, ctx| async move {
             let db = ctx.env.d1("DB")?;
             let now = format!("{}", Date::now().as_millis());
