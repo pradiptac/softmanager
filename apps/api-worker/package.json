@@ -1,0 +1,14 @@
+{
+  "name": "softmanager-api-worker",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Phase 0 Cloudflare Worker PoC for softmanager",
+  "scripts": {
+    "build": "worker-build --release",
+    "dev": "wrangler dev --local --port 8787",
+    "migrate:local": "wrangler d1 migrations apply softmanager-poc --local"
+  },
+  "devDependencies": {
+    "wrangler": "^4.173.1"
+  }
+}
