@@ -1,0 +1,11 @@
+---
+description: Softmanager security rules
+alwaysApply: true
+---
+
+- Never commit secrets, private signing keys, API tokens, or real customer data.
+- Never expose signing private keys to the admin SPA or SDKs.
+- Never store plaintext license keys.
+- Authorize every admin action on the server; React route guards are not authorization.
+- Treat all client-supplied data as untrusted.
+- Never log passwords, session tokens, MFA secrets, or signing material.

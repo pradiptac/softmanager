@@ -92,7 +92,9 @@ Separate process for staging, verifying, patching, rollback, and restart — not
 
 | Phase | Status |
 | --- | --- |
-| 0 — Compatibility PoC | In progress / complete when acceptance criteria met |
-| 1+ — Foundation through production | Not started |
+| 0 — Compatibility PoC | Complete (local + remote) |
+| 1 — Monorepo foundation | Current |
+| 2+ — Schema through production | Not started |
 
+Module inventory: [MODULES.md](./MODULES.md).  
 See [CLOUDFLARE_COMPATIBILITY.md](./CLOUDFLARE_COMPATIBILITY.md) and [ADR/0001-platform-architecture.md](./ADR/0001-platform-architecture.md).

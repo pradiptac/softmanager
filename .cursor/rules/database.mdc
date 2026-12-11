@@ -1,0 +1,10 @@
+---
+description: Softmanager database migration rules
+alwaysApply: true
+---
+
+- All schema changes use SQL migrations under `database/migrations/`.
+- Never modify production schema manually.
+- Preserve foreign keys and add indexes for real query patterns.
+- Use transactions for license/activation state transitions.
+- Do not silently delete audit records.
