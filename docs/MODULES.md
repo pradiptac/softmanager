@@ -10,7 +10,9 @@
 | `crates/licensing-core` | Licensing engine boundary (stub until Phase 6) |
 | `crates/entitlement-core` | Entitlement evaluation boundary (stub until Phases 6–7) |
 | `crates/update-core` | Update/manifest boundary (stub until Phases 12–14) |
-| `database/migrations` | D1 SQL migrations |
+| `database/migrations` | D1 SQL migrations (`0001` PoC, `0002` core schema) |
+| `database/seeds/dev_seed.sql` | Fake development seed data only |
+| `scripts/test-migrations.sh` | Clean local migrate + FK/unique constraint checks |
 | `docs/` | Architecture, compatibility, deployment, security |
 | `.cursor/rules/` | Project rules for agents |
 | `.github/workflows/ci.yml` | Format, clippy, test, worker + admin builds |

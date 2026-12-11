@@ -47,6 +47,22 @@ jobs:
         working-directory: apps/api-worker
         run: worker-build --release
 
+  migrations:
+    name: D1 migrations
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: apps/api-worker/package-lock.json
+      - name: Install Wrangler
+        working-directory: apps/api-worker
+        run: npm ci
+      - name: Migration constraint tests
+        run: ./scripts/test-migrations.sh
+
   admin:
     name: Admin frontend
     runs-on: ubuntu-latest
