@@ -2,7 +2,7 @@
 
 **Date:** 2026-03-11  
 **Environment:** Cloud Agent VM (local Wrangler/Miniflare)  
-**Remote Cloudflare deploy:** Blocked — no `CLOUDFLARE_API_TOKEN` / account credentials configured in this environment.
+**Remote Cloudflare deploy:** Complete — Worker live at `https://softmanager-api-poc.technoware.workers.dev` (D1 `softmanager-poc`, R2 `softmanager-poc-artifacts`).
 
 ## Toolchain verified
 
@@ -23,8 +23,8 @@
 | --- | --- | --- | --- |
 | Rust Worker compiles for Wasm | `worker-build --release` → `apps/api-worker/build/` | **Yes** | Output: `build/index.js` + `index_bg.wasm`; `main = build/worker/shim.mjs` |
 | HTTP routes | `worker::Router` | **Yes** | `/health`, `/poc/*` |
-| D1 query/update | `env.d1("DB")` + SQL migration | **Yes (local)** | `wrangler d1 migrations apply --local`; `/poc/d1` upsert+select |
-| R2 put/get via binding | `env.bucket("ARTIFACTS")` | **Yes (local)** | `/poc/r2` put+get round-trip |
+| D1 query/update | `env.d1("DB")` + SQL migration | **Yes (local + remote)** | Local Miniflare + remote `softmanager-poc`; `/poc/d1` upsert+select |
+| R2 put/get via binding | `env.bucket("ARTIFACTS")` | **Yes (local + remote)** | Local + remote `softmanager-poc-artifacts`; `/poc/r2` put+get round-trip |
 | R2 S3 presigned URLs | AWS SigV4 with R2 API token | **Design only** | R2 **Workers binding cannot** mint presigned URLs. Need `aws4fetch`-equivalent SigV4 in Rust (or short-lived app tokens). See below. |
 | Secure random | `getrandom` 0.2 + `js` feature on wasm | **Yes** | Native tests + `/poc/crypto` |
 | Ed25519 sign/verify | `ed25519-dalek` 2.2 | **Yes** | Native unit tests; Wasm crate build; Worker route verifies |
@@ -74,7 +74,7 @@ Phase 0 did **not** exercise remote presign (no R2 API token / account).
 
 | Risk | Severity | Mitigation |
 | --- | --- | --- |
-| No remote CF credentials in CI/dev | Medium | Local Miniflare proofs for Phase 0; add token for Phase 1+ deploy |
+| Token must have Edit (not only Read) on Workers/D1/R2 | Medium | Documented; deploy verified with Edit-scoped API token |
 | Presign not available via R2 binding | Medium | SigV4 with secrets or tokenized download path (Phase 11) |
 | Wasm binary size / CPU for crypto | Low | `ed25519-dalek` + `sha2` proven in PoC; monitor bundle size |
 | D1 concurrency for seat limits | High (later) | Phase 7: transactional/conditional writes + stress tests |
@@ -88,7 +88,7 @@ Phase 0 did **not** exercise remote presign (no R2 API token / account).
 - [x] R2 binding approach proven (local); presign approach documented
 - [x] Cryptographic approach proven (native + Worker)
 - [x] Risks and alternatives documented
-- [ ] Remote `wrangler deploy` — **blocked pending Cloudflare account token**
+- [x] Remote `wrangler deploy` — live Worker + remote D1/R2 exercised
 
 ## Next phase
 

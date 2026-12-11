@@ -8,7 +8,9 @@ Internal company platform for software licensing, device activation, entitlement
 
 | Phase | Description | Status |
 | --- | --- | --- |
-| 0 | Cloudflare / Rust feasibility PoC | Complete (local) |
+| 0 | Cloudflare / Rust feasibility PoC | Complete (local + remote) |
+
+**Live PoC:** https://softmanager-api-poc.technoware.workers.dev
 | 1+ | Foundation → production | Not started |
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/CLOUDFLARE_COMPATIBILITY.md](docs/CLOUDFLARE_COMPATIBILITY.md).
@@ -62,4 +64,4 @@ docs/                Architecture, compatibility, ADRs
 
 Never commit API tokens, private signing keys, or `.dev.vars`. See `.env.example` and `apps/api-worker/.dev.vars.example`.
 
-Remote Cloudflare deploy requires `CLOUDFLARE_API_TOKEN` (and account) — not configured in the Phase 0 proof environment.
+Remote deploy uses `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` as Cloud Agent / CI secrets (never commit them). The token needs **Edit** on Workers Scripts, D1, and R2.
