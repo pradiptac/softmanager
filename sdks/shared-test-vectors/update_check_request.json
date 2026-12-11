@@ -1,0 +1,10 @@
+{
+  "product_code": "REMOTEDESK",
+  "activation_id": "activation-id",
+  "current_version": "1.4.0",
+  "platform": "windows",
+  "architecture": "x64",
+  "channel": "stable",
+  "installed_artifact_hash": "sha256-value",
+  "sdk_version": "1.0.0"
+}

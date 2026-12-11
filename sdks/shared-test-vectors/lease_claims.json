@@ -1,0 +1,14 @@
+{
+  "lease_id": "lease-1",
+  "license_id": "license-1",
+  "activation_id": "activation-1",
+  "product_code": "REMOTEDESK",
+  "device_id": "stable-client-generated-id",
+  "issued_at": "2026-01-01T00:00:00.000Z",
+  "not_before": "2026-01-01T00:00:00.000Z",
+  "expires_at": "2026-01-02T00:00:00.000Z",
+  "features": ["feature.remote_access"],
+  "updates_until": "2027-01-01T00:00:00.000Z",
+  "allowed_channels": ["stable"],
+  "signing_key_id": "lease-signing-dev-1"
+}

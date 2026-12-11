@@ -1,0 +1,13 @@
+{
+  "product_code": "REMOTEDESK",
+  "license_key": "USER-ENTERED-KEY",
+  "device": {
+    "device_id": "stable-client-generated-id",
+    "fingerprint_hash": "sha256-value",
+    "name": "OFFICE-PC",
+    "os": "windows",
+    "architecture": "x64"
+  },
+  "application_version": "1.0.0",
+  "sdk_version": "1.0.0"
+}
