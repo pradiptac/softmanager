@@ -5,6 +5,7 @@
 //! Business logic stays in `crates/*`; handlers only adapt HTTP ↔ domain.
 
 mod admin_auth;
+mod admin_catalog;
 
 use api_contracts::HealthResponse;
 use crypto_core::{sha256_hex, verify, KeyPair};
@@ -43,13 +44,17 @@ async fn fetch(req: Request, env: Env, _ctx: Context) -> Result<Response> {
             Response::from_json(&HealthResponse {
                 status: "ok".into(),
                 service: "softmanager-api".into(),
-                phase: "4".into(),
+                phase: "5".into(),
             })
         })
         .post_async("/api/v1/admin/auth/login", admin_auth::login)
         .post_async("/api/v1/admin/auth/logout", admin_auth::logout)
         .post_async("/api/v1/admin/auth/mfa/verify", admin_auth::mfa_verify)
         .get_async("/api/v1/admin/auth/me", admin_auth::me)
+        .get_async("/api/v1/admin/products", admin_catalog::list_products)
+        .post_async("/api/v1/admin/products", admin_catalog::create_product)
+        .get_async("/api/v1/admin/customers", admin_catalog::list_customers)
+        .post_async("/api/v1/admin/customers", admin_catalog::create_customer)
         .get_async("/poc/d1", |_req, ctx| async move {
             let db = ctx.env.d1("DB")?;
             let now = format!("{}", Date::now().as_millis());
