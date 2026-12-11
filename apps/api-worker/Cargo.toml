@@ -1,0 +1,21 @@
+[package]
+name = "api-worker"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Phase 0 Cloudflare Workers proof of concept for the licensing platform"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+crypto-core = { path = "../../crates/crypto-core" }
+hex = "0.4"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+worker = { version = "0.9", features = ["d1"] }
+worker-macros = "0.9"
+
+[package.metadata.wasm-pack.profile.release]
+wasm-opt = false

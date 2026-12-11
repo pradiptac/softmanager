@@ -1,0 +1,17 @@
+name = "softmanager-api-poc"
+main = "build/worker/shim.mjs"
+compatibility_date = "2026-03-11"
+workers_dev = true
+
+[build]
+command = "worker-build --release"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "softmanager-poc"
+database_id = "00000000-0000-0000-0000-000000000001"
+migrations_dir = "../../database/migrations"
+
+[[r2_buckets]]
+binding = "ARTIFACTS"
+bucket_name = "softmanager-poc-artifacts"

@@ -1,0 +1,16 @@
+[workspace]
+resolver = "2"
+members = [
+    "apps/api-worker",
+    "crates/crypto-core",
+]
+
+[workspace.package]
+edition = "2021"
+license = "UNLICENSED"
+publish = false
+
+[profile.release]
+lto = true
+codegen-units = 1
+opt-level = "s"

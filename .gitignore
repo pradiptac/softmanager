@@ -1,0 +1,37 @@
+# Rust
+/target/
+**/*.rs.bk
+Cargo.lock.bak
+
+# Node / Wrangler
+node_modules/
+.npm/
+**/build/
+**/.wrangler/
+**/.mf/
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+
+# Environment / secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+!*.key.example
+
+# OS / editors
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# Logs / coverage
+*.log
+coverage/
+lcov.info
+
+# Local D1 / R2 state
+**/.r2/
+**/wrangler-state/
