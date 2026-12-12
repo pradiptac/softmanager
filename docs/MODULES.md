@@ -3,7 +3,8 @@
 | Path | Role |
 | --- | --- |
 | `apps/api-worker` | Cloudflare Worker HTTP edge (Rust/WASM) |
-| `apps/admin` | React + TypeScript admin SPA (Vite, Cartapel-style shell, SDK downloads, password reset) |
+| `apps/admin` | React + TypeScript admin SPA (Vite shell, SDK downloads, help guides, changelog) |
+| `VERSION` / `CHANGELOG.md` | Softmanager platform release version and history |
 | `crates/crypto-core` | Ed25519 + SHA-256 + CSPRNG |
 | `crates/auth-core` | Argon2id passwords, sessions, TOTP MFA, RBAC helpers |
 | `crates/domain` | Shared identifiers / status vocabulary |

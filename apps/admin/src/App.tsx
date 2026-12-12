@@ -8,6 +8,10 @@ import { AuditPage } from './pages/Audit'
 import { CustomersPage } from './pages/Customers'
 import { DashboardPage } from './pages/Dashboard'
 import { ForgotPasswordPage } from './pages/ForgotPassword'
+import { HelpAdminPanelPage } from './pages/HelpAdminPanel'
+import { HelpChangelogPage } from './pages/HelpChangelog'
+import { HelpHomePage } from './pages/Help'
+import { HelpIntegrationPage } from './pages/HelpIntegration'
 import { LicensesPage } from './pages/Licenses'
 import { LoginPage } from './pages/Login'
 import { ProductsPage } from './pages/Products'
@@ -43,6 +47,10 @@ export default function App() {
             <Route path="signing-keys" element={<SigningKeysPage />} />
             <Route path="sdks" element={<SdksPage />} />
             <Route path="audit" element={<AuditPage />} />
+            <Route path="help" element={<HelpHomePage />} />
+            <Route path="help/integration" element={<HelpIntegrationPage />} />
+            <Route path="help/admin-panel" element={<HelpAdminPanelPage />} />
+            <Route path="help/changelog" element={<HelpChangelogPage />} />
             <Route path="account" element={<AccountPage />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />

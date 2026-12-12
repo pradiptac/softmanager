@@ -76,8 +76,9 @@ button {
 
 .sidebar-brand {
   display: flex;
-  align-items: baseline;
+  align-items: flex-start;
   justify-content: space-between;
+  gap: 0.5rem;
   padding: 0.35rem 0.5rem 1rem;
   border-bottom: 1px solid var(--border);
   margin-bottom: 0.75rem;
@@ -90,9 +91,35 @@ button {
   font-weight: 600;
 }
 
-.sidebar-brand span {
+.sidebar-brand > span {
   color: var(--muted);
   font-size: 0.75rem;
+  padding-top: 0.2rem;
+}
+
+.version-pill {
+  display: inline-block;
+  margin-left: 0.4rem;
+  padding: 0.1rem 0.4rem;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--sec);
+  font-size: 0.68rem;
+  font-weight: 600;
+  vertical-align: middle;
+}
+
+.guide-steps {
+  margin: 0.5rem 0 0;
+  padding-left: 1.2rem;
+  display: grid;
+  gap: 0.45rem;
+  color: var(--sec);
+}
+
+.guide .panel h2 {
+  margin-bottom: 0.55rem;
 }
 
 .nav-group {

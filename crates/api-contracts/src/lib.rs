@@ -28,6 +28,9 @@ pub struct HealthResponse {
     pub status: String,
     pub service: String,
     pub phase: String,
+    /// Softmanager platform semver (see repository VERSION / CHANGELOG.md).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub version: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -50,6 +53,7 @@ mod tests {
             status: "ok".into(),
             service: "softmanager-api".into(),
             phase: "3".into(),
+            version: Some("1.0.0".into()),
         };
         let json = serde_json::to_value(&body).unwrap();
         assert_eq!(json["status"], "ok");

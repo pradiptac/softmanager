@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../auth'
 import { NAV_GROUPS, titleForPath } from '../nav'
+import { PLATFORM_VERSION } from '../releaseInfo'
 
 export function Shell() {
   const { me, logout } = useAuth()
@@ -12,7 +13,10 @@ export function Shell() {
     <div className="app-shell">
       <aside className={`sidebar${open ? ' open' : ''}`}>
         <div className="sidebar-brand">
-          <strong>Softmanager</strong>
+          <div>
+            <strong>Softmanager</strong>
+            <span className="version-pill">v{PLATFORM_VERSION}</span>
+          </div>
           <span>admin</span>
         </div>
         {NAV_GROUPS.map((group) => (

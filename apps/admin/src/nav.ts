@@ -33,12 +33,28 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [{ to: '/audit', label: 'Audit' }],
   },
   {
+    label: 'Help',
+    items: [
+      { to: '/help', label: 'Help home' },
+      { to: '/help/integration', label: 'Integration guide' },
+      { to: '/help/admin-panel', label: 'Panel user guide' },
+      { to: '/help/changelog', label: 'Version & changelog' },
+    ],
+  },
+  {
     label: 'Account',
     items: [{ to: '/account', label: 'Password & MFA' }],
   },
 ]
 
+const TITLE_ALIASES: Record<string, string> = {
+  '/help/integration': 'Integration guide',
+  '/help/admin-panel': 'Panel user guide',
+  '/help/changelog': 'Version & changelog',
+}
+
 export function titleForPath(pathname: string): string {
+  if (TITLE_ALIASES[pathname]) return TITLE_ALIASES[pathname]
   for (const g of NAV_GROUPS) {
     for (const item of g.items) {
       if (item.to === pathname) return item.label

@@ -1,4 +1,4 @@
-export type Health = { status: string; service: string; phase: string }
+export type Health = { status: string; service: string; phase: string; version?: string }
 export type Me = {
   admin_user_id: string
   roles: string[]
