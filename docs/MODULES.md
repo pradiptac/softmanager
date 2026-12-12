@@ -17,6 +17,7 @@
 | `tools/release-tools` | Trusted offline patch generation (`softmanager-release`) |
 | `sdks/csharp` | C# / .NET client SDK (Phase 14) |
 | `sdks/cpp` | C++17 client SDK (Phase 15) |
+| `sdks/go` | Go client SDK for desktop apps (Phase 21) |
 | `crates/updater-core` / `apps/updater` | Staging, verify, apply, rollback (Phase 16) |
 | `database/migrations` | D1 SQL migrations (`0001` PoC, `0002` core schema) |
 | `database/seeds/dev_seed.sql` | Fake development seed data only |

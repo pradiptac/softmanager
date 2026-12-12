@@ -32,7 +32,7 @@ Cloudflare Worker (Rust / WASM)  ---- Rate limiting / abuse controls
  +----+----+----------------+
  |         |                |
  v         v                v
-Rust SDK  C#/.NET SDK     C++ SDK
+Rust SDK  Go SDK  C#/.NET SDK  C++ SDK
       |
  Company applications + updater agents
       |
@@ -113,6 +113,7 @@ Separate process for staging, verifying, patching, rollback, and restart — not
 | 18 — Security audit | Complete |
 | 19 — Production deployment prep | Complete (docs/config; cutover not claimed) |
 | 20 — Acceptance + Pages deploy scaffolding | Complete (staging/prod Workers smoked) |
+| 21 — Go SDK (desktop apps) | Current |
 
 Module inventory: [MODULES.md](./MODULES.md).  
 See [CLOUDFLARE_COMPATIBILITY.md](./CLOUDFLARE_COMPATIBILITY.md) and [ADR/0001-platform-architecture.md](./ADR/0001-platform-architecture.md).
