@@ -53,4 +53,4 @@ Do not reveal whether a guessed license key partially matches a customer or prod
 
 ## Handler status
 
-Phase 3 defines contracts only. Route handlers beyond `/health` and Phase 0 `/poc/*` are implemented in later phases.
+Client update routes (`/api/v1/updates/check`, `/download-authorize`, tokenized `/download/:token`) are implemented in Phase 12. See [UPDATES.md](./UPDATES.md).

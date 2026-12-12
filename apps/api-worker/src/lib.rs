@@ -12,6 +12,7 @@ mod admin_releases;
 mod admin_signing_keys;
 mod admin_uploads;
 mod client_licenses;
+mod client_updates;
 mod lease_signing;
 
 use api_contracts::HealthResponse;
@@ -51,7 +52,7 @@ async fn fetch(req: Request, env: Env, _ctx: Context) -> Result<Response> {
             Response::from_json(&HealthResponse {
                 status: "ok".into(),
                 service: "softmanager-api".into(),
-                phase: "11".into(),
+                phase: "12".into(),
             })
         })
         .post_async("/api/v1/admin/auth/login", admin_auth::login)
@@ -92,6 +93,15 @@ async fn fetch(req: Request, env: Env, _ctx: Context) -> Result<Response> {
         .post_async("/api/v1/licenses/activate", client_licenses::activate)
         .post_async("/api/v1/licenses/validate", client_licenses::validate)
         .post_async("/api/v1/licenses/deactivate", client_licenses::deactivate)
+        .post_async("/api/v1/updates/check", client_updates::check_updates)
+        .post_async(
+            "/api/v1/updates/download-authorize",
+            client_updates::download_authorize,
+        )
+        .get_async(
+            "/api/v1/updates/download/:token",
+            client_updates::download_with_token,
+        )
         .get_async("/api/v1/keys/lease", admin_signing_keys::list_public_keys)
         .get_async(
             "/api/v1/admin/signing-keys",

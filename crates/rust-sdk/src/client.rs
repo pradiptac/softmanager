@@ -1,6 +1,7 @@
 use api_contracts::{
     ActivateLicenseRequest, ActivateLicenseResponse, DeactivateLicenseRequest,
-    DeactivateLicenseResponse, DeviceInfo, SignedLease, ValidateLicenseRequest,
+    DeactivateLicenseResponse, DeviceInfo, DownloadAuthorizeRequest, DownloadAuthorizeResponse,
+    SignedLease, UpdateCheckRequest, UpdateCheckResponse, ValidateLicenseRequest,
     ValidateLicenseResponse,
 };
 use licensing_core::verify_lease;
@@ -129,6 +130,41 @@ impl SoftmanagerClient {
         let res: DeactivateLicenseResponse = self.post_json_retry(&url, &body).await?;
         self.store.clear()?;
         Ok(res)
+    }
+
+    pub async fn check_update(
+        &self,
+        current_version: &str,
+        platform: &str,
+        architecture: &str,
+        channel: &str,
+    ) -> Result<UpdateCheckResponse, SdkError> {
+        let lease = self.store.load()?.ok_or(SdkError::OfflineUnavailable)?;
+        let url = format!("{}/api/v1/updates/check", self.cfg.base_url);
+        let body = UpdateCheckRequest {
+            product_code: domain::ProductCode(self.cfg.product_code.clone()),
+            activation_id: lease.claims.activation_id.clone(),
+            current_version: current_version.into(),
+            platform: platform.into(),
+            architecture: architecture.into(),
+            channel: channel.into(),
+            installed_artifact_hash: None,
+            sdk_version: Some(env!("CARGO_PKG_VERSION").into()),
+        };
+        self.post_json_retry(&url, &body).await
+    }
+
+    pub async fn authorize_download(
+        &self,
+        release_file_id: &str,
+    ) -> Result<DownloadAuthorizeResponse, SdkError> {
+        let lease = self.store.load()?.ok_or(SdkError::OfflineUnavailable)?;
+        let url = format!("{}/api/v1/updates/download-authorize", self.cfg.base_url);
+        let body = DownloadAuthorizeRequest {
+            activation_id: lease.claims.activation_id.clone(),
+            release_file_id: release_file_id.into(),
+        };
+        self.post_json_retry(&url, &body).await
     }
 
     /// Offline check: signature + product/device binding + expiry (with optional grace).

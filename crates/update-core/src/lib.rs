@@ -1,9 +1,15 @@
 //! Update / release / artifact upload logic (binding-free).
 
+mod delivery;
 mod manifest_sign;
 mod release;
 mod upload;
 
+pub use delivery::{
+    assert_download_allowed, assert_not_arbitrary_key, channel_allowed, compare_versions,
+    in_rollout, rollout_bucket, select_release, CandidateRelease, DeliveryError, EligibilityInput,
+    DEFAULT_DOWNLOAD_TTL_SECS, MAX_DOWNLOAD_PROXY_BYTES,
+};
 pub use manifest_sign::{sign_manifest, verify_manifest, ManifestError};
 pub use release::{
     apply_action, assert_can_attach_file, assert_can_validate, can_mutate_files, client_visible,

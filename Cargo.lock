@@ -19,6 +19,7 @@ dependencies = [
  "auth-core",
  "crypto-core",
  "domain",
+ "entitlement-core",
  "hex",
  "licensing-core",
  "serde",
@@ -1470,6 +1471,7 @@ dependencies = [
  "hex",
  "serde",
  "serde_json",
+ "sha2",
  "thiserror",
 ]
 
