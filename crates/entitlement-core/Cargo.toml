@@ -8,4 +8,5 @@ description = "Usage vs update entitlement evaluation (Phases 6–7). Binding-fr
 
 [dependencies]
 domain = { path = "../domain" }
+licensing-core = { path = "../licensing-core" }
 thiserror = { workspace = true }

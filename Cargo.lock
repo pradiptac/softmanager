@@ -259,6 +259,7 @@ name = "entitlement-core"
 version = "0.1.0"
 dependencies = [
  "domain",
+ "licensing-core",
  "thiserror",
 ]
 

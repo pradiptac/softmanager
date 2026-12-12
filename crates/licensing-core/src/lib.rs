@@ -6,10 +6,15 @@
 //! - A perpetual (or lifetime-usage) license remains usable after update entitlement expiry
 //!   unless the license itself is suspended/revoked.
 
+mod activation;
 mod keys;
 mod status;
 mod types;
 
+pub use activation::{
+    decide_activation, license_allows_activation, seat_overflow, ActivationDecision,
+    ActivationError,
+};
 pub use keys::{
     generate_license_key, hash_license_key, hint_from_key, verify_license_key, KeyError,
 };

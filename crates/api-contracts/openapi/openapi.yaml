@@ -451,7 +451,9 @@ components:
       properties:
         claims: { $ref: "#/components/schemas/LeaseClaims" }
         signature: { type: string }
-        encoding: { type: string, enum: [ed25519-hex, ed25519-base64url] }
+        encoding:
+          type: string
+          enum: [ed25519-hex, ed25519-base64url, unsigned-pending-phase8]
     ActivateLicenseResponse:
       type: object
       required: [activation_id, license_id, product_code, status, lease, server_time]
