@@ -31,17 +31,15 @@ pub struct EntitlementResult {
 }
 
 pub fn evaluate(snapshot: &EntitlementSnapshot) -> EntitlementResult {
-    let usage_allowed = match usage_valid_after_updates_expire(
-        snapshot.license_type,
-        snapshot.license_status,
-    ) {
-        UsageStillValid::Yes => true,
-        UsageStillValid::No => false,
-        UsageStillValid::DependsOnLicenseExpiry => matches!(
-            snapshot.license_status,
-            LicenseStatus::Active | LicenseStatus::Renewed
-        ),
-    };
+    let usage_allowed =
+        match usage_valid_after_updates_expire(snapshot.license_type, snapshot.license_status) {
+            UsageStillValid::Yes => true,
+            UsageStillValid::No => false,
+            UsageStillValid::DependsOnLicenseExpiry => matches!(
+                snapshot.license_status,
+                LicenseStatus::Active | LicenseStatus::Renewed
+            ),
+        };
 
     let updates_allowed = matches!(
         snapshot.license_status,

@@ -96,7 +96,9 @@ async fn too_many_failures(db: &D1Database, fingerprint: &str) -> Result<bool> {
         .bind(&[fingerprint.into(), cutoff.into()])?
         .first::<CountRow>(None)
         .await?;
-    Ok(row.map(|r| r.c as i64 >= ATTEMPT_MAX_FAILURES).unwrap_or(false))
+    Ok(row
+        .map(|r| r.c as i64 >= ATTEMPT_MAX_FAILURES)
+        .unwrap_or(false))
 }
 
 async fn record_event(
@@ -213,7 +215,9 @@ pub async fn activate(mut req: Request, ctx: RouteContext<()>) -> Result<Respons
     let db = ctx.env.d1("DB")?;
     let body: ActivateLicenseRequest = req.json().await?;
     let fp = body.device.fingerprint_hash.trim();
-    if body.device.device_id.trim().is_empty() || fp.is_empty() || body.license_key.trim().is_empty()
+    if body.device.device_id.trim().is_empty()
+        || fp.is_empty()
+        || body.license_key.trim().is_empty()
     {
         return Response::error("validation failed", 400);
     }
@@ -352,9 +356,7 @@ pub async fn activate(mut req: Request, ctx: RouteContext<()>) -> Result<Respons
             .run()
             .await?;
             let became_active = db
-                .prepare(
-                    "SELECT id FROM license_activations WHERE id = ?1 AND status = 'active'",
-                )
+                .prepare("SELECT id FROM license_activations WHERE id = ?1 AND status = 'active'")
                 .bind(&[row.id.clone().into()])?
                 .first::<IdOnly>(None)
                 .await?;
@@ -548,7 +550,14 @@ pub async fn validate(mut req: Request, ctx: RouteContext<()>) -> Result<Respons
     .run()
     .await?;
 
-    let _ = record_event(&db, &row.license_id, Some(&row.id), "validation.ok", "valid").await;
+    let _ = record_event(
+        &db,
+        &row.license_id,
+        Some(&row.id),
+        "validation.ok",
+        "valid",
+    )
+    .await;
 
     let lease = placeholder_lease(&row.license_id, &row.id, &row.product_code, &row.device_id);
     Response::from_json(&ValidateLicenseResponse {
