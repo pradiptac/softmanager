@@ -470,16 +470,24 @@ pub async fn me(req: Request, ctx: RouteContext<()>) -> Result<Response> {
     };
 
     let roles = load_roles(&db, &session.admin_user_id).await?;
-    let mfa_enabled = db
-        .prepare("SELECT mfa_enabled FROM admin_users WHERE id = ?1")
+    #[derive(Deserialize)]
+    struct MeRow {
+        email: String,
+        mfa_enabled: i64,
+    }
+    let profile = db
+        .prepare("SELECT email, mfa_enabled FROM admin_users WHERE id = ?1")
         .bind(&[session.admin_user_id.clone().into()])?
-        .first::<MfaFlag>(None)
-        .await?
-        .map(|r| r.mfa_enabled != 0)
-        .unwrap_or(false);
+        .first::<MeRow>(None)
+        .await?;
+    let (email, mfa_enabled) = match profile {
+        Some(row) => (row.email, row.mfa_enabled != 0),
+        None => (String::new(), false),
+    };
     #[derive(Serialize)]
     struct MeResponse {
         admin_user_id: String,
+        email: String,
         roles: Vec<String>,
         can_write_licenses: bool,
         can_write_products: bool,
@@ -493,6 +501,7 @@ pub async fn me(req: Request, ctx: RouteContext<()>) -> Result<Response> {
         can_write_releases: has_permission(&roles, "releases.write"),
         can_write_admins: has_permission(&roles, "admins.write"),
         admin_user_id: session.admin_user_id,
+        email,
         roles,
         mfa_enabled,
     })
