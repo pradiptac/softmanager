@@ -1,6 +1,16 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { apiJson, errMessage } from '../api'
+import {
+  Badge,
+  CreateDialog,
+  Linkish,
+  ResourceTable,
+  StatusCheck,
+  statusTone,
+  type ColumnDef,
+  type FilterDef,
+} from '../components/table'
 import type { Customer } from '../types'
 
 export function CustomersPage() {
@@ -8,6 +18,7 @@ export function CustomersPage() {
   const [code, setCode] = useState('')
   const [company, setCompany] = useState('')
   const [message, setMessage] = useState('')
+  const [open, setOpen] = useState(false)
 
   const load = useCallback(async () => {
     const res = await apiJson<{ items: Customer[] }>('/api/v1/admin/customers')
@@ -18,8 +29,7 @@ export function CustomersPage() {
     void load()
   }, [load])
 
-  async function onCreate(e: FormEvent) {
-    e.preventDefault()
+  async function onCreate(_e: FormEvent) {
     setMessage('')
     const res = await apiJson('/api/v1/admin/customers', {
       method: 'POST',
@@ -31,41 +41,85 @@ export function CustomersPage() {
     }
     setCode('')
     setCompany('')
+    setOpen(false)
     setMessage('Customer created')
     await load()
   }
 
+  const columns: ColumnDef<Customer>[] = [
+    {
+      id: 'id',
+      header: 'id',
+      primary: true,
+      cell: (r) => <Linkish>{r.id.slice(0, 8)}</Linkish>,
+      value: (r) => r.id,
+    },
+    {
+      id: 'customer_code',
+      header: 'code',
+      primary: true,
+      cell: (r) => r.customer_code,
+      value: (r) => r.customer_code,
+    },
+    {
+      id: 'company_name',
+      header: 'name',
+      primary: true,
+      cell: (r) => r.company_name,
+      value: (r) => r.company_name,
+    },
+    {
+      id: 'status',
+      header: 'status',
+      cell: (r) => <Badge tone={statusTone(r.status)}>{r.status}</Badge>,
+      value: (r) => r.status,
+    },
+    {
+      id: 'active',
+      header: 'active',
+      cell: (r) => <StatusCheck active={r.status.toLowerCase() === 'active'} />,
+      value: (r) => (r.status.toLowerCase() === 'active' ? 1 : 0),
+    },
+  ]
+
+  const filters: FilterDef<Customer>[] = [
+    {
+      id: 'status',
+      label: 'Status',
+      options: [...new Set(items.map((i) => i.status))].map((s) => ({ value: s, label: s })),
+      getValue: (r) => r.status,
+    },
+  ]
+
   return (
-    <div>
-      <section className="panel">
-        <h2>Create customer</h2>
-        <form className="stack" onSubmit={(e) => void onCreate(e)}>
-          <label>
-            Customer code
-            <input value={code} onChange={(e) => setCode(e.target.value)} required />
-          </label>
-          <label>
-            Company name
-            <input value={company} onChange={(e) => setCompany(e.target.value)} required />
-          </label>
-          <button type="submit">Create customer</button>
-        </form>
-        {message ? <p className="ok">{message}</p> : null}
-      </section>
-      <section className="panel">
-        <h2>Customers</h2>
-        <ul className="list">
-          {items.map((c) => (
-            <li key={c.id}>
-              <span>
-                <strong>{c.customer_code}</strong> — {c.company_name}
-              </span>
-              <span className="muted">{c.status}</span>
-            </li>
-          ))}
-          {!items.length ? <li className="muted">No customers yet</li> : null}
-        </ul>
-      </section>
-    </div>
+    <>
+      <ResourceTable
+        resourceKey="customers"
+        crumbs={['Licensing', 'Customers']}
+        rows={items}
+        rowKey={(r) => r.id}
+        columns={columns}
+        filters={filters}
+        searchPlaceholder="Search customers..."
+        message={message}
+        primaryAction={{ label: 'New customer', onClick: () => setOpen(true) }}
+      />
+      <CreateDialog
+        title="New customer"
+        open={open}
+        onClose={() => setOpen(false)}
+        onSubmit={onCreate}
+        submitLabel="Create customer"
+      >
+        <label>
+          Customer code
+          <input value={code} onChange={(e) => setCode(e.target.value)} required />
+        </label>
+        <label>
+          Company name
+          <input value={company} onChange={(e) => setCompany(e.target.value)} required />
+        </label>
+      </CreateDialog>
+    </>
   )
 }

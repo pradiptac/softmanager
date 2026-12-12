@@ -482,10 +482,16 @@ pub async fn me(req: Request, ctx: RouteContext<()>) -> Result<Response> {
         admin_user_id: String,
         roles: Vec<String>,
         can_write_licenses: bool,
+        can_write_products: bool,
+        can_write_releases: bool,
+        can_write_admins: bool,
         mfa_enabled: bool,
     }
     Response::from_json(&MeResponse {
         can_write_licenses: has_permission(&roles, "licenses.write"),
+        can_write_products: has_permission(&roles, "products.write"),
+        can_write_releases: has_permission(&roles, "releases.write"),
+        can_write_admins: has_permission(&roles, "admins.write"),
         admin_user_id: session.admin_user_id,
         roles,
         mfa_enabled,

@@ -28,7 +28,12 @@ export function DashboardPage() {
     <div>
       <p className="muted" style={{ marginTop: 0 }}>
         API {API_BASE}
+        {health?.version ? ` · v${health.version}` : ''}
         {health?.phase ? ` · phase ${health.phase}` : ''}
+        {' · '}
+        <Link to="/help/changelog">changelog</Link>
+        {' · '}
+        <Link to="/help">help</Link>
       </p>
       <div className="stat-grid">
         <div className="card stat">

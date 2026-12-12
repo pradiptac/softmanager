@@ -2,6 +2,16 @@ import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { apiJson } from '../api'
 import { useAuth } from '../auth'
+import {
+  Badge,
+  CreateDialog,
+  Linkish,
+  Muted,
+  ResourceTable,
+  statusTone,
+  type ColumnDef,
+  type FilterDef,
+} from '../components/table'
 import { API_BASE, type Product, type UploadItem } from '../types'
 
 export function UploadsPage() {
@@ -11,6 +21,7 @@ export function UploadsPage() {
   const [productId, setProductId] = useState('')
   const [file, setFile] = useState<File | null>(null)
   const [message, setMessage] = useState('')
+  const [open, setOpen] = useState(false)
 
   const load = useCallback(async () => {
     const [u, p] = await Promise.all([
@@ -25,8 +36,7 @@ export function UploadsPage() {
     void load()
   }, [load])
 
-  async function onUpload(e: FormEvent) {
-    e.preventDefault()
+  async function onUpload(_e: FormEvent) {
     if (!file || !productId) return
     setMessage('')
     const auth = await apiJson<{
@@ -81,61 +91,97 @@ export function UploadsPage() {
       setMessage(`Complete failed (${done.status})`)
       return
     }
-    setMessage(
-      `Verified upload ${done.data?.object_key} (${done.data?.sha256?.slice(0, 12)}…)`,
-    )
+    setMessage(`Verified upload ${done.data?.object_key} (${done.data?.sha256?.slice(0, 12)}…)`)
     setFile(null)
+    setOpen(false)
     await load()
   }
 
+  const columns: ColumnDef<UploadItem>[] = [
+    {
+      id: 'id',
+      header: 'id',
+      cell: (r) => <Linkish>{r.id.slice(0, 8)}</Linkish>,
+      value: (r) => r.id,
+    },
+    {
+      id: 'file_name',
+      header: 'file',
+      primary: true,
+      cell: (r) => r.file_name,
+      value: (r) => r.file_name,
+    },
+    {
+      id: 'status',
+      header: 'status',
+      cell: (r) => <Badge tone={statusTone(r.status)}>{r.status}</Badge>,
+      value: (r) => r.status,
+    },
+    {
+      id: 'object_key',
+      header: 'object key',
+      cell: (r) => <Muted>{r.object_key}</Muted>,
+      value: (r) => r.object_key,
+    },
+    {
+      id: 'sha256',
+      header: 'sha256',
+      cell: (r) => <Muted>{r.actual_sha256 ? `${r.actual_sha256.slice(0, 16)}…` : '—'}</Muted>,
+      value: (r) => r.actual_sha256 ?? '',
+    },
+  ]
+
+  const filters: FilterDef<UploadItem>[] = [
+    {
+      id: 'status',
+      label: 'Status',
+      options: [...new Set(uploads.map((i) => i.status))].map((s) => ({ value: s, label: s })),
+      getValue: (r) => r.status,
+    },
+  ]
+
   return (
-    <div>
-      <section className="panel">
-        <h2>Upload artifact</h2>
+    <>
+      <ResourceTable
+        resourceKey="uploads"
+        crumbs={['Releases', 'Uploads']}
+        rows={uploads}
+        rowKey={(r) => r.id}
+        columns={columns}
+        filters={filters}
+        searchPlaceholder="Search uploads..."
+        message={message}
+        hideImport
+        primaryAction={{
+          label: 'New upload',
+          onClick: () => setOpen(true),
+          disabled: !me?.can_write_licenses,
+        }}
+      />
+      <CreateDialog
+        title="Upload artifact"
+        open={open}
+        onClose={() => setOpen(false)}
+        onSubmit={onUpload}
+        submitLabel="Upload & verify"
+      >
         <p className="muted">Server-generated R2 keys; verify checksum before release attach.</p>
-        <form className="stack" onSubmit={(e) => void onUpload(e)}>
-          <label>
-            Product
-            <select value={productId} onChange={(e) => setProductId(e.target.value)} required>
-              <option value="">Product…</option>
-              {products.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.product_code}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            File
-            <input
-              type="file"
-              onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-              required
-            />
-          </label>
-          <button type="submit" disabled={!me?.can_write_licenses}>
-            Upload &amp; verify
-          </button>
-        </form>
-        {message ? <p className="ok">{message}</p> : null}
-      </section>
-      <section className="panel">
-        <h2>Uploads</h2>
-        <ul className="list">
-          {uploads.map((u) => (
-            <li key={u.id}>
-              <div>
-                <strong>{u.file_name}</strong> · {u.status}
-                <div className="muted" style={{ wordBreak: 'break-all' }}>
-                  {u.id} · {u.object_key}
-                  {u.actual_sha256 ? ` · ${u.actual_sha256.slice(0, 16)}…` : ''}
-                </div>
-              </div>
-            </li>
-          ))}
-          {!uploads.length ? <li className="muted">No uploads yet</li> : null}
-        </ul>
-      </section>
-    </div>
+        <label>
+          Product
+          <select value={productId} onChange={(e) => setProductId(e.target.value)} required>
+            <option value="">Product…</option>
+            {products.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.product_code}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          File
+          <input type="file" onChange={(e) => setFile(e.target.files?.[0] ?? null)} required />
+        </label>
+      </CreateDialog>
+    </>
   )
 }
