@@ -1,8 +1,8 @@
 # Softmanager Admin
 
-React + TypeScript (Vite) control-plane UI.
-
-Phase 1: buildable shell that probes `GET /health` on the API Worker.
+React + TypeScript (Vite) control-plane UI with a Cartapel-inspired sidebar shell
+(grouped nav, dashboard tiles, dark chrome). Talks only to Softmanager’s REST API —
+not the Cartapel binary (see [ADMIN_UI_AUDIT.md](../../docs/ADMIN_UI_AUDIT.md)).
 
 ```bash
 npm ci

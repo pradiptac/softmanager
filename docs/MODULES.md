@@ -3,7 +3,7 @@
 | Path | Role |
 | --- | --- |
 | `apps/api-worker` | Cloudflare Worker HTTP edge (Rust/WASM) |
-| `apps/admin` | React + TypeScript admin scaffold (Vite) |
+| `apps/admin` | React + TypeScript admin SPA (Vite, Cartapel-style shell + routed sections) |
 | `crates/crypto-core` | Ed25519 + SHA-256 + CSPRNG |
 | `crates/auth-core` | Argon2id passwords, sessions, TOTP MFA, RBAC helpers |
 | `crates/domain` | Shared identifiers / status vocabulary |
