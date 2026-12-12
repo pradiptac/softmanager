@@ -10,7 +10,7 @@ Crate: `crates/rust-sdk`.
 | Public key refresh | `GET /api/v1/keys/lease` |
 | Offline lease verify | Ed25519 + device/product binding + optional grace |
 | Entitlement view | Features / channels / `updates_until` from lease |
-| Updates / download | `check_update` + `authorize_download` (full installers) |
+| Updates / download | `check_update` + `authorize_download`; `updates::apply_or_fallback` for `sm-delta-v1` |
 
 ## Usage
 

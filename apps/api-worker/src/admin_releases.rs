@@ -1,6 +1,6 @@
 //! Admin release management (Phase 11).
 
-use api_contracts::{UpdateManifest, UpdateManifestFile};
+use api_contracts::{UpdateManifest, UpdateManifestDelta, UpdateManifestFile};
 use auth_core::new_session_token;
 use serde::{Deserialize, Serialize};
 use update_core::{
@@ -339,6 +339,31 @@ pub async fn validate_release(req: Request, ctx: RouteContext<()>) -> Result<Res
         .await?
         .ok_or_else(|| Error::RustError("channel missing".into()))?;
 
+    #[derive(Deserialize)]
+    struct DeltaRow {
+        from_version: String,
+        patch_format: String,
+        base_artifact_hash: String,
+        result_artifact_hash: String,
+        patch_file_id: String,
+    }
+    let deltas = db
+        .prepare(
+            "SELECT from_version, patch_format, base_artifact_hash, result_artifact_hash, patch_file_id
+             FROM release_deltas WHERE to_release_id = ?1 AND status = 'active' LIMIT 1",
+        )
+        .bind(&[release_id.clone().into()])?
+        .all()
+        .await?
+        .results::<DeltaRow>()?;
+    let delta = deltas.into_iter().next().map(|d| UpdateManifestDelta {
+        from_version: d.from_version,
+        patch_format: d.patch_format,
+        base_artifact_hash: d.base_artifact_hash,
+        result_artifact_hash: d.result_artifact_hash,
+        release_file_id: d.patch_file_id,
+    });
+
     let now = now_iso();
     let manifest = UpdateManifest {
         product_code: prod.product_code,
@@ -358,7 +383,7 @@ pub async fn validate_release(req: Request, ctx: RouteContext<()>) -> Result<Res
                 size: f.file_size as u64,
             })
             .collect(),
-        delta: None,
+        delta,
         signing_key_id: String::new(),
     };
 
@@ -485,6 +510,117 @@ pub async fn disable_release(req: Request, ctx: RouteContext<()>) -> Result<Resp
 
 pub async fn rollback_release(req: Request, ctx: RouteContext<()>) -> Result<Response> {
     transition(req, ctx, ReleaseAction::Rollback).await
+}
+
+#[derive(Deserialize)]
+struct RegisterDeltaBody {
+    from_version: String,
+    patch_file_id: String,
+    base_artifact_hash: String,
+    result_artifact_hash: String,
+    #[serde(default)]
+    patch_format: Option<String>,
+}
+
+/// Register a direct base→target differential for a release (Phase 13).
+pub async fn register_delta(mut req: Request, ctx: RouteContext<()>) -> Result<Response> {
+    let db = ctx.env.d1("DB")?;
+    if let Err(res) = require_permission(&db, &req, "releases.write").await {
+        return Ok(res);
+    }
+    let release_id = ctx.param("id").cloned().unwrap_or_default();
+    let body: RegisterDeltaBody = req.json().await?;
+    if body.from_version.trim().is_empty()
+        || body.base_artifact_hash.trim().is_empty()
+        || body.result_artifact_hash.trim().is_empty()
+    {
+        return Response::error("from_version and hashes required", 400);
+    }
+    let format = body
+        .patch_format
+        .unwrap_or_else(|| update_core::PATCH_FORMAT.into());
+    if format != update_core::PATCH_FORMAT {
+        return Response::error("unsupported patch format", 400);
+    }
+
+    #[derive(Deserialize)]
+    struct Rel {
+        product_id: String,
+        platform: String,
+        architecture: String,
+        status: String,
+    }
+    let rel = db
+        .prepare("SELECT product_id, platform, architecture, status FROM releases WHERE id = ?1")
+        .bind(&[release_id.clone().into()])?
+        .first::<Rel>(None)
+        .await?;
+    let Some(rel) = rel else {
+        return Response::error("not found", 404);
+    };
+    let status = ReleaseStatus::parse(&rel.status).unwrap_or(ReleaseStatus::Archived);
+    // Deltas only while draft so published artifacts stay immutable.
+    if !matches!(status, ReleaseStatus::Draft) {
+        return Response::error("deltas only while release is draft", 409);
+    }
+
+    #[derive(Deserialize)]
+    struct FileRow {
+        id: String,
+        file_type: String,
+    }
+    let file = db
+        .prepare("SELECT id, file_type FROM release_files WHERE id = ?1 AND release_id = ?2")
+        .bind(&[body.patch_file_id.clone().into(), release_id.clone().into()])?
+        .first::<FileRow>(None)
+        .await?;
+    let Some(file) = file else {
+        return Response::error("patch file not found on release", 404);
+    };
+    if file.file_type != "differential_patch" {
+        return Response::error("patch_file_id must be differential_patch", 400);
+    }
+
+    let id = new_id();
+    let now = now_iso();
+    let inserted = db
+        .prepare(
+            "INSERT INTO release_deltas (
+                id, product_id, platform, architecture, from_version, to_release_id,
+                patch_file_id, patch_format, base_artifact_hash, result_artifact_hash,
+                status, created_at
+             ) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,'active',?11)",
+        )
+        .bind(&[
+            id.clone().into(),
+            rel.product_id.into(),
+            rel.platform.into(),
+            rel.architecture.into(),
+            body.from_version.trim().into(),
+            release_id.into(),
+            file.id.into(),
+            format.into(),
+            body.base_artifact_hash.trim().to_ascii_lowercase().into(),
+            body.result_artifact_hash.trim().to_ascii_lowercase().into(),
+            now.into(),
+        ])?
+        .run()
+        .await;
+
+    if inserted.is_err() {
+        return Response::error("delta already exists for this base/target", 409);
+    }
+
+    #[derive(Serialize)]
+    struct Out {
+        delta_id: String,
+        patch_format: &'static str,
+    }
+    Ok(Response::from_json(&Out {
+        delta_id: id,
+        patch_format: update_core::PATCH_FORMAT,
+    })?
+    .with_status(201))
 }
 
 pub async fn list_channels(req: Request, ctx: RouteContext<()>) -> Result<Response> {

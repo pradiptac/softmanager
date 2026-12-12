@@ -12,8 +12,8 @@ use licensing_core::{
 };
 use serde::Deserialize;
 use update_core::{
-    assert_download_allowed, select_release, CandidateRelease, DeliveryError, EligibilityInput,
-    ReleaseStatus, DEFAULT_DOWNLOAD_TTL_SECS, MAX_DOWNLOAD_PROXY_BYTES,
+    assert_download_allowed, can_use_delta, select_release, CandidateRelease, DeliveryError,
+    EligibilityInput, ReleaseStatus, DEFAULT_DOWNLOAD_TTL_SECS, MAX_DOWNLOAD_PROXY_BYTES,
 };
 use worker::*;
 
@@ -319,13 +319,46 @@ pub async fn check_updates(mut req: Request, ctx: RouteContext<()>) -> Result<Re
         })
     });
 
+    // Prefer a direct differential when the client reports an exact base hash.
+    let mut update_type = "full".to_string();
+    let mut patch_from_version = None;
+    if let Some(hash) = body
+        .installed_artifact_hash
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        #[derive(Deserialize)]
+        struct DeltaHit {
+            from_version: String,
+            patch_format: String,
+            base_artifact_hash: String,
+        }
+        if let Some(hit) = db
+            .prepare(
+                "SELECT from_version, patch_format, base_artifact_hash FROM release_deltas
+                 WHERE to_release_id = ?1 AND status = 'active'
+                   AND LOWER(base_artifact_hash) = LOWER(?2)
+                 LIMIT 1",
+            )
+            .bind(&[selected.release_id.clone().into(), hash.into()])?
+            .first::<DeltaHit>(None)
+            .await?
+        {
+            if can_use_delta(Some(hash), &hit.base_artifact_hash, &hit.patch_format).is_ok() {
+                update_type = "differential".into();
+                patch_from_version = Some(hit.from_version);
+            }
+        }
+    }
+
     Response::from_json(&UpdateCheckResponse {
         update_available: true,
         target_version: Some(selected.version),
-        update_type: Some("full".into()),
+        update_type: Some(update_type),
         release_id: Some(selected.release_id),
         manifest,
-        patch_from_version: None,
+        patch_from_version,
         server_time: now_iso(),
     })
 }

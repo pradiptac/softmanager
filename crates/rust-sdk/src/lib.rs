@@ -34,6 +34,32 @@ pub mod entitlements {
 }
 
 pub mod updates {
-    //! Re-exports for update discovery helpers (full downloads in Phase 12).
+    //! Update discovery + differential apply helpers.
+    use update_core::{apply_patch, DeltaError};
+
     pub use crate::SoftmanagerClient;
+
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub enum PatchOutcome {
+        Applied(Vec<u8>),
+        FallbackToFull { reason: String },
+    }
+
+    /// Apply a differential patch. On any failure, recommend full installer fallback
+    /// without mutating the existing application bytes.
+    pub fn apply_or_fallback(base: &[u8], patch: &[u8]) -> PatchOutcome {
+        match apply_patch(base, patch) {
+            Ok(bytes) => PatchOutcome::Applied(bytes),
+            Err(e) => PatchOutcome::FallbackToFull {
+                reason: match e {
+                    DeltaError::WrongBase => "wrong base".into(),
+                    DeltaError::CorruptBase => "corrupt base".into(),
+                    DeltaError::CorruptPatch => "corrupt patch".into(),
+                    DeltaError::ResultMismatch => "result hash mismatch".into(),
+                    DeltaError::UnsupportedFormat => "unsupported patch format".into(),
+                    DeltaError::ApplyFailed => "patch application failed".into(),
+                },
+            },
+        }
+    }
 }
