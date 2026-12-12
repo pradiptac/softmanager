@@ -128,3 +128,28 @@ button {
 .muted {
   color: var(--muted);
 }
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.4rem;
+}
+
+.actions button {
+  background: color-mix(in srgb, var(--ink) 85%, transparent);
+  font-size: 0.8rem;
+  padding: 0.35rem 0.55rem;
+}
+
+select {
+  font: inherit;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid color-mix(in srgb, var(--ink) 20%, transparent);
+  background: #fff;
+}
+
+code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  word-break: break-all;
+}

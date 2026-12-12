@@ -1,21 +1,55 @@
-//! Licensing engine boundary.
+//! Portable licensing engine.
 //!
-//! Intentionally empty of business rules in Phase 1. Phase 6 implements
-//! perpetual/subscription/trial models, issuance, suspend/revoke, and
-//! activation limits here — independent of Cloudflare Workers handlers.
+//! Key rules:
+//! - Never store plaintext license keys; store HMAC-SHA256 verifiers with a server pepper.
+//! - Usage rights and update rights are independent.
+//! - A perpetual (or lifetime-usage) license remains usable after update entitlement expiry
+//!   unless the license itself is suspended/revoked.
 
-use domain::ProductCode;
+mod keys;
+mod status;
+mod types;
+
+pub use keys::{
+    generate_license_key, hash_license_key, hint_from_key, verify_license_key, KeyError,
+};
+pub use status::{apply_transition, LicenseTransition, TransitionError};
+pub use types::{
+    LicenseStatus, LicenseType, UpdateEntitlementStatus, UsageStillValid, ISSUE_KEY_ALPHABET,
+};
+
 use thiserror::Error;
 
 #[derive(Debug, Error)]
 pub enum LicensingError {
-    #[error("not implemented: licensing engine arrives in Phase 6")]
-    NotImplemented,
+    #[error(transparent)]
+    Key(#[from] KeyError),
+    #[error(transparent)]
+    Transition(#[from] TransitionError),
+    #[error("invalid license type: {0}")]
+    InvalidType(String),
+    #[error("invalid license status: {0}")]
+    InvalidStatus(String),
 }
 
-/// Placeholder entry so the crate compiles and documents its future surface.
-pub fn engine_ready_for(_product: &ProductCode) -> Result<(), LicensingError> {
-    Err(LicensingError::NotImplemented)
+/// After update entitlement ends, may the customer still *use* the software?
+pub fn usage_valid_after_updates_expire(
+    license_type: LicenseType,
+    license_status: LicenseStatus,
+) -> UsageStillValid {
+    if !matches!(
+        license_status,
+        LicenseStatus::Active | LicenseStatus::Renewed
+    ) {
+        return UsageStillValid::No;
+    }
+    match license_type {
+        LicenseType::Perpetual | LicenseType::LifetimeUsageExpiringUpdates => UsageStillValid::Yes,
+        LicenseType::Subscription | LicenseType::Trial => UsageStillValid::DependsOnLicenseExpiry,
+        LicenseType::DeviceLimited | LicenseType::UserLimited | LicenseType::Concurrent => {
+            UsageStillValid::DependsOnLicenseExpiry
+        }
+    }
 }
 
 #[cfg(test)]
@@ -23,11 +57,35 @@ mod tests {
     use super::*;
 
     #[test]
-    fn phase1_surface_is_stubbed() {
-        let code = ProductCode("REMOTEDESK".into());
-        assert!(matches!(
-            engine_ready_for(&code),
-            Err(LicensingError::NotImplemented)
-        ));
+    fn perpetual_usage_survives_update_expiry() {
+        assert_eq!(
+            usage_valid_after_updates_expire(LicenseType::Perpetual, LicenseStatus::Active),
+            UsageStillValid::Yes
+        );
+        assert_eq!(
+            usage_valid_after_updates_expire(
+                LicenseType::LifetimeUsageExpiringUpdates,
+                LicenseStatus::Active
+            ),
+            UsageStillValid::Yes
+        );
+        assert_eq!(
+            usage_valid_after_updates_expire(LicenseType::Subscription, LicenseStatus::Active),
+            UsageStillValid::DependsOnLicenseExpiry
+        );
+        assert_eq!(
+            usage_valid_after_updates_expire(LicenseType::Perpetual, LicenseStatus::Revoked),
+            UsageStillValid::No
+        );
+    }
+
+    #[test]
+    fn key_round_trip_with_pepper() {
+        let pepper = b"dev-pepper-not-for-prod";
+        let key = generate_license_key("RD").unwrap();
+        let hash = keys::hash_license_key(pepper, &key);
+        assert!(verify_license_key(pepper, &key, &hash));
+        assert!(!verify_license_key(pepper, "WRONG", &hash));
+        assert!(hint_from_key(&key).contains("****"));
     }
 }

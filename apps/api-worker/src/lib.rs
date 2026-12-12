@@ -6,6 +6,7 @@
 
 mod admin_auth;
 mod admin_catalog;
+mod admin_licenses;
 
 use api_contracts::HealthResponse;
 use crypto_core::{sha256_hex, verify, KeyPair};
@@ -44,7 +45,7 @@ async fn fetch(req: Request, env: Env, _ctx: Context) -> Result<Response> {
             Response::from_json(&HealthResponse {
                 status: "ok".into(),
                 service: "softmanager-api".into(),
-                phase: "5".into(),
+                phase: "6".into(),
             })
         })
         .post_async("/api/v1/admin/auth/login", admin_auth::login)
@@ -55,6 +56,25 @@ async fn fetch(req: Request, env: Env, _ctx: Context) -> Result<Response> {
         .post_async("/api/v1/admin/products", admin_catalog::create_product)
         .get_async("/api/v1/admin/customers", admin_catalog::list_customers)
         .post_async("/api/v1/admin/customers", admin_catalog::create_customer)
+        .get_async("/api/v1/admin/licenses", admin_licenses::list_licenses)
+        .post_async("/api/v1/admin/licenses", admin_licenses::issue_license)
+        .get_async("/api/v1/admin/licenses/:id", admin_licenses::get_license)
+        .post_async(
+            "/api/v1/admin/licenses/:id/suspend",
+            admin_licenses::suspend_license,
+        )
+        .post_async(
+            "/api/v1/admin/licenses/:id/resume",
+            admin_licenses::resume_license,
+        )
+        .post_async(
+            "/api/v1/admin/licenses/:id/revoke",
+            admin_licenses::revoke_license,
+        )
+        .post_async(
+            "/api/v1/admin/licenses/:id/renew",
+            admin_licenses::renew_license,
+        )
         .get_async("/poc/d1", |_req, ctx| async move {
             let db = ctx.env.d1("DB")?;
             let now = format!("{}", Date::now().as_millis());

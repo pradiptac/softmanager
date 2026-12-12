@@ -9,7 +9,7 @@
 | `crates/domain` | Shared identifiers / status vocabulary |
 | `crates/api-contracts` | Rust types + OpenAPI + JSON Schema for `/api/v1` |
 | `sdks/shared-test-vectors` | Cross-language request/response fixtures |
-| `crates/licensing-core` | Licensing engine boundary (stub until Phase 6) |
+| `crates/licensing-core` | Portable licensing engine: key mint/hash, status transitions, update-entitlement validity |
 | `crates/entitlement-core` | Entitlement evaluation boundary (stub until Phases 6–7) |
 | `crates/update-core` | Update/manifest boundary (stub until Phases 12–14) |
 | `database/migrations` | D1 SQL migrations (`0001` PoC, `0002` core schema) |

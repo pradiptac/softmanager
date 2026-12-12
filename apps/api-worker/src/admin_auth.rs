@@ -72,7 +72,7 @@ async fn record_login_attempt(db: &D1Database, email: &str, success: bool) -> Re
             .unwrap_or_else(|_| "attempt".into())
             .into(),
         email.into(),
-        if success { 1i64 } else { 0i64 }.into(),
+        if success { 1.0f64 } else { 0.0f64 }.into(),
         now_iso().into(),
     ])?
     .run()
