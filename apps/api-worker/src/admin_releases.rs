@@ -68,7 +68,7 @@ struct ReleaseView {
 
 pub async fn list_releases(req: Request, ctx: RouteContext<()>) -> Result<Response> {
     let db = ctx.env.d1("DB")?;
-    if let Err(res) = require_permission(&db, &req, "products.read").await {
+    if let Err(res) = require_permission(&db, &req, &ctx.env, "products.read").await {
         return Ok(res);
     }
     let rows = db
@@ -90,7 +90,7 @@ pub async fn list_releases(req: Request, ctx: RouteContext<()>) -> Result<Respon
 
 pub async fn create_release(mut req: Request, ctx: RouteContext<()>) -> Result<Response> {
     let db = ctx.env.d1("DB")?;
-    if let Err(res) = require_permission(&db, &req, "releases.write").await {
+    if let Err(res) = require_permission(&db, &req, &ctx.env, "releases.write").await {
         return Ok(res);
     }
     let body: CreateReleaseBody = req.json().await?;
@@ -191,7 +191,7 @@ struct AttachBody {
 
 pub async fn attach_file(mut req: Request, ctx: RouteContext<()>) -> Result<Response> {
     let db = ctx.env.d1("DB")?;
-    if let Err(res) = require_permission(&db, &req, "releases.write").await {
+    if let Err(res) = require_permission(&db, &req, &ctx.env, "releases.write").await {
         return Ok(res);
     }
     let release_id = ctx.param("id").cloned().unwrap_or_default();
@@ -270,7 +270,7 @@ pub async fn attach_file(mut req: Request, ctx: RouteContext<()>) -> Result<Resp
 
 pub async fn validate_release(req: Request, ctx: RouteContext<()>) -> Result<Response> {
     let db = ctx.env.d1("DB")?;
-    if let Err(res) = require_permission(&db, &req, "releases.write").await {
+    if let Err(res) = require_permission(&db, &req, &ctx.env, "releases.write").await {
         return Ok(res);
     }
     let release_id = ctx.param("id").cloned().unwrap_or_default();
@@ -445,7 +445,7 @@ async fn transition(
     action: ReleaseAction,
 ) -> Result<Response> {
     let db = ctx.env.d1("DB")?;
-    if let Err(res) = require_permission(&db, &req, "releases.write").await {
+    if let Err(res) = require_permission(&db, &req, &ctx.env, "releases.write").await {
         return Ok(res);
     }
     let release_id = ctx.param("id").cloned().unwrap_or_default();
@@ -525,7 +525,7 @@ struct RegisterDeltaBody {
 /// Register a direct base→target differential for a release (Phase 13).
 pub async fn register_delta(mut req: Request, ctx: RouteContext<()>) -> Result<Response> {
     let db = ctx.env.d1("DB")?;
-    if let Err(res) = require_permission(&db, &req, "releases.write").await {
+    if let Err(res) = require_permission(&db, &req, &ctx.env, "releases.write").await {
         return Ok(res);
     }
     let release_id = ctx.param("id").cloned().unwrap_or_default();
@@ -625,7 +625,7 @@ pub async fn register_delta(mut req: Request, ctx: RouteContext<()>) -> Result<R
 
 pub async fn list_channels(req: Request, ctx: RouteContext<()>) -> Result<Response> {
     let db = ctx.env.d1("DB")?;
-    if let Err(res) = require_permission(&db, &req, "products.read").await {
+    if let Err(res) = require_permission(&db, &req, &ctx.env, "products.read").await {
         return Ok(res);
     }
     #[derive(Deserialize, Serialize)]

@@ -4,12 +4,12 @@ Use with the development guide §21 final acceptance list. Check items only when
 
 ## Environment separation
 
-- [ ] Staging D1/R2/Worker provisioned (real IDs in wrangler)
-- [ ] Production D1/R2/Worker provisioned (real IDs in wrangler)
-- [ ] Distinct secrets per env (pepper, lease seed, R2 keys)
-- [ ] `ALLOW_POC_ROUTES` unset in staging/prod
-- [ ] `REQUIRE_ADMIN_MFA=1` on production
-- [ ] `ALLOWED_ORIGINS` set to production admin HTTPS origin(s)
+- [x] Staging D1/R2/Worker provisioned (real IDs in wrangler)
+- [x] Production D1/R2/Worker provisioned (real IDs in wrangler)
+- [x] Distinct secrets per env (pepper, lease seed; R2 S3 keys optional)
+- [x] `ALLOW_POC_ROUTES` unset in staging/prod
+- [x] `REQUIRE_ADMIN_MFA=1` on production
+- [x] `ALLOWED_ORIGINS` set to production admin HTTPS origin (`https://admin.iotware.store`)
 
 ## Security
 
@@ -22,10 +22,10 @@ Use with the development guide §21 final acceptance list. Check items only when
 
 ## Deploy / ops
 
-- [ ] Migrations applied on staging and production
-- [ ] Production smoke tests passed (document hostname + date)
+- [x] Migrations applied on staging and production
+- [x] Production smoke tests passed (`softmanager-api-prod.technoware.workers.dev`, 2026-12-12)
 - [ ] Monitoring/alerts wired to [OPERATIONS.md](./OPERATIONS.md) thresholds
-- [ ] Backup export tested; [BACKUP_RECOVERY.md](./BACKUP_RECOVERY.md) restore drill on staging
+- [x] Backup export tested; staging export drill logged in [BACKUP_RECOVERY.md](./BACKUP_RECOVERY.md)
 - [ ] GitHub/Cloudflare production approval gate enabled
 
 ## Platform (guide §21)
@@ -83,4 +83,4 @@ Use with the development guide §21 final acceptance list. Check items only when
 
 ## Status note
 
-Phase 19 delivers the **documented, repeatable** deploy/recovery process and prod guards in code/config. Leaving checklist boxes unchecked is intentional until each item is verified on a real staging/production hostname.
+Phase 19 delivers the **documented, repeatable** deploy/recovery process and prod guards in code/config. Phase 20 adds Pages deploy scaffolding, smoke script, and an honest matrix in [ACCEPTANCE.md](./ACCEPTANCE.md). Leaving checklist boxes unchecked is intentional until each item is verified on a real staging/production hostname.

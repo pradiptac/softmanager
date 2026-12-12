@@ -30,7 +30,9 @@
 
 Dev seed user: `admin@example.test` / `ChangeMe-Dev-Only!` (local/dev only).
 
-Production: set `REQUIRE_ADMIN_MFA=1` so privileged roles (`super_admin`, `license_admin`, `release_manager`) cannot obtain a session without MFA enrolled. Set `ALLOWED_ORIGINS` for the admin SPA HTTPS origin(s).
+Production: set `REQUIRE_ADMIN_MFA=1` so privileged roles (`super_admin`, `license_admin`, `release_manager`) must enroll TOTP before other admin APIs. Password login still issues a session with `mfa_setup_required=true`; call `POST /api/v1/admin/auth/mfa/setup` then `POST /api/v1/admin/auth/mfa/confirm` with a TOTP code. Set `ALLOWED_ORIGINS` for the admin SPA HTTPS origin(s).
+
+Bootstrap: `./scripts/bootstrap-admin.sh staging|production [email]` applies `database/seeds/rbac_bootstrap.sql` and creates a `super_admin` (password printed once + `BOOTSTRAP_ADMIN_PASSWORD` secret).
 
 ## Logging
 

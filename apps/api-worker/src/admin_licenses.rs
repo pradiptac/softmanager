@@ -90,7 +90,7 @@ fn to_response(r: LicenseRow) -> LicenseResponse {
 
 pub async fn list_licenses(req: Request, ctx: RouteContext<()>) -> Result<Response> {
     let db = ctx.env.d1("DB")?;
-    if let Err(res) = require_permission(&db, &req, "licenses.read").await {
+    if let Err(res) = require_permission(&db, &req, &ctx.env, "licenses.read").await {
         return Ok(res);
     }
     let url = req.url()?;
@@ -128,7 +128,7 @@ pub async fn list_licenses(req: Request, ctx: RouteContext<()>) -> Result<Respon
 
 pub async fn get_license(req: Request, ctx: RouteContext<()>) -> Result<Response> {
     let db = ctx.env.d1("DB")?;
-    if let Err(res) = require_permission(&db, &req, "licenses.read").await {
+    if let Err(res) = require_permission(&db, &req, &ctx.env, "licenses.read").await {
         return Ok(res);
     }
     let id = ctx.param("id").cloned().unwrap_or_default();
@@ -149,7 +149,7 @@ pub async fn get_license(req: Request, ctx: RouteContext<()>) -> Result<Response
 
 pub async fn issue_license(mut req: Request, ctx: RouteContext<()>) -> Result<Response> {
     let db = ctx.env.d1("DB")?;
-    let session = match require_permission(&db, &req, "licenses.write").await {
+    let session = match require_permission(&db, &req, &ctx.env, "licenses.write").await {
         Ok(s) => s,
         Err(res) => return Ok(res),
     };
@@ -301,7 +301,7 @@ async fn transition_license(
     audit_action: &str,
 ) -> Result<Response> {
     let db = ctx.env.d1("DB")?;
-    let session = match require_permission(&db, &req, "licenses.write").await {
+    let session = match require_permission(&db, &req, &ctx.env, "licenses.write").await {
         Ok(s) => s,
         Err(res) => return Ok(res),
     };
@@ -362,7 +362,7 @@ struct RenewBody {
 
 pub async fn renew_license(mut req: Request, ctx: RouteContext<()>) -> Result<Response> {
     let db = ctx.env.d1("DB")?;
-    let session = match require_permission(&db, &req, "licenses.write").await {
+    let session = match require_permission(&db, &req, &ctx.env, "licenses.write").await {
         Ok(s) => s,
         Err(res) => return Ok(res),
     };

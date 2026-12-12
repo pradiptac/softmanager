@@ -46,3 +46,13 @@ cd apps/api-worker && npx wrangler deploy --env production
 ## Restore drill
 
 Run a restore drill on **staging** at least once before production cutover. Record date, backup ID, RTO/RPO observed. Until a drill is logged, backup readiness remains incomplete.
+
+### Logged drill — 2026-12-12
+
+| Field | Value |
+| --- | --- |
+| Env | staging (`softmanager-staging`) |
+| Method | `wrangler d1 export softmanager-staging --env staging --remote` |
+| Result | Export succeeded; SQL contained `admin_users`, `licenses`, `releases` |
+| Size / SHA-256 | 16748 bytes / `23dfbcb4da637cdf86eaae513b65ea9f698714914bcec734f9af662c7782dcb8` |
+| Notes | Dump not committed. Full import-into-new-DB drill still recommended before relying on RTO numbers. |

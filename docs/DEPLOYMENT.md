@@ -4,11 +4,11 @@
 
 | Env | Worker name | D1 | R2 | Notes |
 | --- | --- | --- | --- | --- |
-| development (default) | `softmanager-api` / `softmanager-api-dev` | `softmanager-poc` | `softmanager-poc-artifacts` | PoC / agent smoke |
-| staging | `softmanager-api-staging` | `softmanager-staging` | `softmanager-staging-artifacts` | Replace placeholder `database_id` before first deploy |
-| production | `softmanager-api-prod` | `softmanager-prod` | `softmanager-prod-artifacts` | `workers_dev = false`; custom domain + HTTPS |
+| development (default) | `softmanager-api` | `softmanager-poc` | `softmanager-poc-artifacts` | `https://softmanager-api.technoware.workers.dev` |
+| staging | `softmanager-api-staging` | `softmanager-staging` | `softmanager-staging-artifacts` | `https://softmanager-api-staging.technoware.workers.dev` — provisioned |
+| production | `softmanager-api-prod` | `softmanager-prod` | `softmanager-prod-artifacts` | `https://softmanager-api-prod.technoware.workers.dev` — provisioned; flip `workers_dev=false` after custom domain |
 
-Configured in `apps/api-worker/wrangler.toml` as `[env.development]`, `[env.staging]`, `[env.production]`.
+Configured in `apps/api-worker/wrangler.toml` as top-level + `[env.staging]` / `[env.production]` (`[env.development]` mirrors PoC).
 
 **Never** copy production signing seeds, license peppers, R2 S3 keys, or customer data into staging/dev.
 
@@ -28,13 +28,19 @@ Configured in `apps/api-worker/wrangler.toml` as `[env.development]`, `[env.stag
    `npx wrangler d1 migrations apply <db-name> --env <env> --remote`
 6. Deploy:  
    `npx wrangler deploy --env <env>`
-7. Admin SPA (Cloudflare Pages or static host): build `apps/admin` with `VITE_API_BASE_URL` pointing at the Worker HTTPS URL / custom domain.
-8. Attach custom domain to Worker (production); TLS terminates at Cloudflare.
+7. Admin SPA (Cloudflare Pages):  
+   - `apps/admin/wrangler.toml` (`pages_build_output_dir = "dist"`)  
+   - Build with `VITE_API_BASE_URL` set to the Worker HTTPS URL  
+   - Deploy via GitHub Actions workflow **Deploy admin (Pages)** (`workflow_dispatch` → `staging` or `production`) or:  
+     `cd apps/admin && npm ci && VITE_API_BASE_URL=https://… npm run build && npx wrangler pages deploy dist --project-name <name>`
+8. Attach custom domain to Worker and Pages (production); TLS terminates at Cloudflare.
 
 ## CI/CD approval
 
 - Stacked PRs merge bottom-up after required checks (Rust, migrations, admin, C#, C++).
-- Production deploy should require a human approval gate (Cloudflare/GitHub Environment `production` with reviewers). This repository documents the gate; wire the GitHub Environment when the org enables it.
+- Create GitHub Environments `staging` and `production`. Require reviewers on `production`.
+- Store per-environment: secrets `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`; vars `VITE_API_BASE_URL`, `PAGES_PROJECT_NAME`.
+- Admin Pages deploy is **manual only** (`workflow_dispatch`); Worker deploy remains `wrangler deploy --env …` with the same human gate.
 - Do not auto-deploy `main` to production without approval.
 
 ## Smoke after deploy (must actually pass)
@@ -46,6 +52,16 @@ curl -fsS -o /dev/null -w '%{http_code}\n' "$BASE/poc/d1"   # expect 404
 # Admin login → analytics summary → issue/activate smoke as appropriate
 ```
 
-## Status of this PoC account
+## Status (2026-12-12)
 
-The live `softmanager-api.technoware.workers.dev` Worker is the **development/PoC** deployment. Staging and production database IDs in wrangler remain placeholders until provisioned — **production deployment is not claimed complete** until those resources exist, migrations apply, secrets are set, and the smoke list above succeeds on the production hostname.
+Staging and production D1/R2 are provisioned, migrations 0001–0008 applied, distinct secrets set, Workers + admin Pages deployed, CORS allowlisted, smoke passed, and a staging D1 export drill logged. Remaining: custom domains (`workers_dev=false`), GitHub Environment reviewers for CI deploys, MFA-enrolled prod admins. See [ACCEPTANCE.md](./ACCEPTANCE.md).
+
+| Surface | URL |
+| --- | --- |
+| API production | https://api.iotware.store (`workers_dev=false`) |
+| API staging | https://api-staging.iotware.store |
+| Admin production | https://admin.iotware.store |
+| Admin staging | https://admin-staging.iotware.store |
+| Legacy workers.dev / pages.dev | Still exist for staging/PoC; prefer `*.iotware.store` |
+
+Custom domains are Cloudflare Worker custom hostnames on zone `iotware.store`. Admin is served via Worker Assets (`softmanager-admin-*-assets`) so domains can be attached without Zone DNS Edit on the API token.

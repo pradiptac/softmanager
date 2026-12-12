@@ -42,7 +42,7 @@ pub async fn list_public_keys(_req: Request, ctx: RouteContext<()>) -> Result<Re
 
 pub async fn admin_list_keys(req: Request, ctx: RouteContext<()>) -> Result<Response> {
     let db = ctx.env.d1("DB")?;
-    if let Err(res) = require_permission(&db, &req, "products.read").await {
+    if let Err(res) = require_permission(&db, &req, &ctx.env, "products.read").await {
         return Ok(res);
     }
     list_public_keys(req, ctx).await
@@ -50,7 +50,7 @@ pub async fn admin_list_keys(req: Request, ctx: RouteContext<()>) -> Result<Resp
 
 pub async fn retire_key(req: Request, ctx: RouteContext<()>) -> Result<Response> {
     let db = ctx.env.d1("DB")?;
-    if let Err(res) = require_permission(&db, &req, "licenses.write").await {
+    if let Err(res) = require_permission(&db, &req, &ctx.env, "licenses.write").await {
         return Ok(res);
     }
     let key_id = ctx.param("key_id").cloned().unwrap_or_default();
@@ -76,7 +76,7 @@ pub async fn retire_key(req: Request, ctx: RouteContext<()>) -> Result<Response>
 /// Publish / refresh the public key for the Worker’s current `LEASE_SIGNING_*` secret.
 pub async fn publish_active_key(req: Request, ctx: RouteContext<()>) -> Result<Response> {
     let db = ctx.env.d1("DB")?;
-    if let Err(res) = require_permission(&db, &req, "licenses.write").await {
+    if let Err(res) = require_permission(&db, &req, &ctx.env, "licenses.write").await {
         return Ok(res);
     }
     let signer = load_signer(&ctx.env)?;
