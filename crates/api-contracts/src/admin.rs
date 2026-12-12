@@ -13,12 +13,26 @@ pub struct AdminLoginRequest {
 pub struct AdminLoginResponse {
     pub admin_user_id: String,
     pub mfa_required: bool,
+    /// Privileged admin must enroll TOTP before other admin APIs (when REQUIRE_ADMIN_MFA=1).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub mfa_setup_required: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub session_expires_at: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AdminMfaVerifyRequest {
+    pub code: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AdminMfaSetupResponse {
+    pub secret: String,
+    pub otpauth_url: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AdminMfaConfirmRequest {
     pub code: String,
 }
 

@@ -2,10 +2,12 @@
 //! Authorization is enforced server-side; cookies are HttpOnly.
 
 use api_contracts::{
-    AdminLoginRequest, AdminLoginResponse, AdminMfaVerifyRequest, ApiErrorBody, ApiErrorDetail,
+    AdminLoginRequest, AdminLoginResponse, AdminMfaConfirmRequest, AdminMfaSetupResponse,
+    AdminMfaVerifyRequest, ApiErrorBody, ApiErrorDetail,
 };
 use auth_core::{
-    has_permission, hash_session_token, new_session_token, verify_password, verify_totp,
+    generate_totp_secret, has_permission, hash_session_token, new_session_token, verify_password,
+    verify_totp,
 };
 use serde::{Deserialize, Serialize};
 use worker::*;
@@ -169,6 +171,7 @@ pub async fn login(mut req: Request, ctx: RouteContext<()>) -> Result<Response> 
         let mut res = Response::from_json(&AdminLoginResponse {
             admin_user_id: user.id,
             mfa_required: true,
+            mfa_setup_required: false,
             session_expires_at: None,
         })?;
         res.headers_mut().set(
@@ -180,6 +183,7 @@ pub async fn login(mut req: Request, ctx: RouteContext<()>) -> Result<Response> 
         return Ok(res);
     }
 
+    let mut setup_required = false;
     if require_admin_mfa(&ctx.env) {
         let roles = load_roles(&db, &user.id).await?;
         if roles.iter().any(|r| {
@@ -188,16 +192,13 @@ pub async fn login(mut req: Request, ctx: RouteContext<()>) -> Result<Response> 
                 "super_admin" | "license_admin" | "release_manager"
             )
         }) {
-            return error_response(
-                403,
-                "MFA_REQUIRED",
-                "Privileged administrators must enable MFA before signing in.",
-                false,
-            );
+            // Issue a session so the admin can call mfa/setup + mfa/confirm; other
+            // privileged APIs stay blocked until MFA is enrolled.
+            setup_required = true;
         }
     }
 
-    issue_session(&db, &user.id).await
+    issue_session(&db, &user.id, setup_required).await
 }
 
 fn require_admin_mfa(env: &Env) -> bool {
@@ -212,7 +213,11 @@ fn require_admin_mfa(env: &Env) -> bool {
         .unwrap_or(false)
 }
 
-async fn issue_session(db: &D1Database, admin_user_id: &str) -> Result<Response> {
+async fn issue_session(
+    db: &D1Database,
+    admin_user_id: &str,
+    mfa_setup_required: bool,
+) -> Result<Response> {
     let token = new_session_token().map_err(|e| Error::RustError(e.to_string()))?;
     let token_hash = hash_session_token(&token);
     let now = now_ms();
@@ -250,6 +255,7 @@ async fn issue_session(db: &D1Database, admin_user_id: &str) -> Result<Response>
     let mut res = Response::from_json(&AdminLoginResponse {
         admin_user_id: admin_user_id.into(),
         mfa_required: false,
+        mfa_setup_required,
         session_expires_at: Some(format_iso(expires_ms)),
     })?;
     res.headers_mut().set(
@@ -259,6 +265,113 @@ async fn issue_session(db: &D1Database, admin_user_id: &str) -> Result<Response>
         ),
     )?;
     Ok(res)
+}
+
+/// Begin TOTP enrollment for the authenticated admin (stores secret, leaves mfa_enabled=0).
+pub async fn mfa_setup(req: Request, ctx: RouteContext<()>) -> Result<Response> {
+    let db = ctx.env.d1("DB")?;
+    let Some(session) = load_session(&db, &req).await? else {
+        return error_response(401, "UNAUTHORIZED", "Not authenticated.", false);
+    };
+    let user = db
+        .prepare(
+            "SELECT id, email, password_hash, status, mfa_enabled, mfa_secret
+             FROM admin_users WHERE id = ?1",
+        )
+        .bind(&[session.admin_user_id.clone().into()])?
+        .first::<AdminRow>(None)
+        .await?
+        .ok_or_else(|| Error::RustError("user missing".into()))?;
+    if user.mfa_enabled != 0 {
+        return error_response(400, "VALIDATION_FAILED", "MFA is already enabled.", false);
+    }
+    let secret = generate_totp_secret();
+    db.prepare("UPDATE admin_users SET mfa_secret = ?1, updated_at = ?2 WHERE id = ?3")
+        .bind(&[
+            secret.clone().into(),
+            now_iso().into(),
+            user.id.clone().into(),
+        ])?
+        .run()
+        .await?;
+    let email_enc = urlencoding_minimal(&user.email);
+    let otpauth_url = format!(
+        "otpauth://totp/Softmanager:{email_enc}?secret={secret}&issuer=Softmanager&digits=6&period=30"
+    );
+    Response::from_json(&AdminMfaSetupResponse {
+        secret,
+        otpauth_url,
+    })
+}
+
+/// Confirm TOTP and enable MFA; rotates to a fresh full session.
+pub async fn mfa_confirm(mut req: Request, ctx: RouteContext<()>) -> Result<Response> {
+    let db = ctx.env.d1("DB")?;
+    let body: AdminMfaConfirmRequest = match req.json().await {
+        Ok(b) => b,
+        Err(_) => {
+            return error_response(
+                400,
+                "VALIDATION_FAILED",
+                "Request body must include code.",
+                false,
+            );
+        }
+    };
+    let Some(session) = load_session(&db, &req).await? else {
+        return error_response(401, "UNAUTHORIZED", "Not authenticated.", false);
+    };
+    let user = db
+        .prepare(
+            "SELECT id, email, password_hash, status, mfa_enabled, mfa_secret
+             FROM admin_users WHERE id = ?1",
+        )
+        .bind(&[session.admin_user_id.clone().into()])?
+        .first::<AdminRow>(None)
+        .await?
+        .ok_or_else(|| Error::RustError("user missing".into()))?;
+    if user.mfa_enabled != 0 {
+        return error_response(400, "VALIDATION_FAILED", "MFA is already enabled.", false);
+    }
+    let secret = match user.mfa_secret.as_deref() {
+        Some(s) if !s.is_empty() => s,
+        _ => {
+            return error_response(
+                400,
+                "VALIDATION_FAILED",
+                "Call mfa/setup before confirming.",
+                false,
+            );
+        }
+    };
+    let now_secs = Date::now().as_millis() / 1000;
+    if !verify_totp(secret, body.code.trim(), now_secs).unwrap_or(false) {
+        return error_response(401, "UNAUTHORIZED", "Invalid MFA code.", false);
+    }
+    db.prepare("UPDATE admin_users SET mfa_enabled = 1, updated_at = ?1 WHERE id = ?2")
+        .bind(&[now_iso().into(), user.id.clone().into()])?
+        .run()
+        .await?;
+    // Revoke the bootstrap session; issue a normal one.
+    let _ = db
+        .prepare("UPDATE admin_sessions SET revoked_at = ?1 WHERE id = ?2")
+        .bind(&[now_iso().into(), session.id.into()])?
+        .run()
+        .await;
+    issue_session(&db, &user.id, false).await
+}
+
+fn urlencoding_minimal(s: &str) -> String {
+    let mut out = String::new();
+    for b in s.bytes() {
+        match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
+                out.push(b as char)
+            }
+            _ => out.push_str(&format!("%{b:02X}")),
+        }
+    }
+    out
 }
 
 pub async fn mfa_verify(mut req: Request, ctx: RouteContext<()>) -> Result<Response> {
@@ -325,7 +438,7 @@ pub async fn mfa_verify(mut req: Request, ctx: RouteContext<()>) -> Result<Respo
         .bind(&[token_hash.into()])?
         .run()
         .await;
-    issue_session(&db, &user.id).await
+    issue_session(&db, &user.id, false).await
 }
 
 pub async fn logout(req: Request, ctx: RouteContext<()>) -> Result<Response> {
@@ -353,17 +466,31 @@ pub async fn me(req: Request, ctx: RouteContext<()>) -> Result<Response> {
     };
 
     let roles = load_roles(&db, &session.admin_user_id).await?;
+    let mfa_enabled = db
+        .prepare("SELECT mfa_enabled FROM admin_users WHERE id = ?1")
+        .bind(&[session.admin_user_id.clone().into()])?
+        .first::<MfaFlag>(None)
+        .await?
+        .map(|r| r.mfa_enabled != 0)
+        .unwrap_or(false);
     #[derive(Serialize)]
     struct MeResponse {
         admin_user_id: String,
         roles: Vec<String>,
         can_write_licenses: bool,
+        mfa_enabled: bool,
     }
     Response::from_json(&MeResponse {
         can_write_licenses: has_permission(&roles, "licenses.write"),
         admin_user_id: session.admin_user_id,
         roles,
+        mfa_enabled,
     })
+}
+
+#[derive(Deserialize)]
+struct MfaFlag {
+    mfa_enabled: i64,
 }
 
 async fn load_session(db: &D1Database, req: &Request) -> Result<Option<SessionRow>> {
@@ -427,6 +554,7 @@ async fn load_roles(db: &D1Database, admin_user_id: &str) -> Result<Vec<String>>
 pub async fn require_permission(
     db: &D1Database,
     req: &Request,
+    env: &Env,
     permission: &str,
 ) -> std::result::Result<SessionRow, Response> {
     let session = match load_session(db, req).await {
@@ -441,6 +569,31 @@ pub async fn require_permission(
     let roles = load_roles(db, &session.admin_user_id)
         .await
         .unwrap_or_default();
+    if require_admin_mfa(env)
+        && roles.iter().any(|r| {
+            matches!(
+                r.as_str(),
+                "super_admin" | "license_admin" | "release_manager"
+            )
+        })
+    {
+        if let Ok(stmt) = db
+            .prepare("SELECT mfa_enabled FROM admin_users WHERE id = ?1")
+            .bind(&[session.admin_user_id.clone().into()])
+        {
+            if let Ok(Some(row)) = stmt.first::<MfaFlag>(None).await {
+                if row.mfa_enabled == 0 {
+                    return Err(error_response(
+                        403,
+                        "MFA_SETUP_REQUIRED",
+                        "Enroll MFA via /api/v1/admin/auth/mfa/setup before using admin APIs.",
+                        false,
+                    )
+                    .unwrap());
+                }
+            }
+        }
+    }
     if !has_permission(&roles, permission) {
         return Err(error_response(403, "FORBIDDEN", "Missing permission.", false).unwrap());
     }

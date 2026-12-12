@@ -77,6 +77,8 @@ async fn fetch(req: Request, env: Env, _ctx: Context) -> Result<Response> {
         .post_async("/api/v1/admin/auth/login", admin_auth::login)
         .post_async("/api/v1/admin/auth/logout", admin_auth::logout)
         .post_async("/api/v1/admin/auth/mfa/verify", admin_auth::mfa_verify)
+        .post_async("/api/v1/admin/auth/mfa/setup", admin_auth::mfa_setup)
+        .post_async("/api/v1/admin/auth/mfa/confirm", admin_auth::mfa_confirm)
         .get_async("/api/v1/admin/auth/me", admin_auth::me)
         .get_async("/api/v1/admin/products", admin_catalog::list_products)
         .post_async("/api/v1/admin/products", admin_catalog::create_product)

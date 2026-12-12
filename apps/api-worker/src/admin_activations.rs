@@ -38,7 +38,7 @@ pub struct ActivationView {
 
 pub async fn list_activations(req: Request, ctx: RouteContext<()>) -> Result<Response> {
     let db = ctx.env.d1("DB")?;
-    if let Err(res) = require_permission(&db, &req, "licenses.read").await {
+    if let Err(res) = require_permission(&db, &req, &ctx.env, "licenses.read").await {
         return Ok(res);
     }
     let url = req.url()?;
@@ -88,7 +88,7 @@ pub async fn list_activations(req: Request, ctx: RouteContext<()>) -> Result<Res
 
 pub async fn admin_deactivate(req: Request, ctx: RouteContext<()>) -> Result<Response> {
     let db = ctx.env.d1("DB")?;
-    let session = match require_permission(&db, &req, "licenses.write").await {
+    let session = match require_permission(&db, &req, &ctx.env, "licenses.write").await {
         Ok(s) => s,
         Err(res) => return Ok(res),
     };

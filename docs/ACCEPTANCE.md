@@ -43,5 +43,5 @@ Implemented in prior phases; CI green on stack. Full product workflows need seed
 ## Remaining human steps
 
 1. Create GitHub Environments `staging` / `production` with reviewers; add Cloudflare token secrets + `VITE_API_BASE_URL=https://api.iotware.store` (prod) for CI deploys.
-2. Seed/create privileged admins with MFA enrolled (no shared seed password in prod).
+2. Enroll TOTP for `admin@iotware.store` on prod (login → mfa/setup → mfa/confirm), then rotate the one-time bootstrap password and delete `BOOTSTRAP_ADMIN_PASSWORD`.
 3. Optional: import export into a fresh D1 to time full RTO.

@@ -85,7 +85,7 @@ struct UploadRow {
 
 pub async fn authorize_upload(mut req: Request, ctx: RouteContext<()>) -> Result<Response> {
     let db = ctx.env.d1("DB")?;
-    let session = match require_permission(&db, &req, "products.write").await {
+    let session = match require_permission(&db, &req, &ctx.env, "products.write").await {
         Ok(s) => s,
         Err(res) => return Ok(res),
     };
@@ -295,7 +295,7 @@ pub async fn put_upload_content(mut req: Request, ctx: RouteContext<()>) -> Resu
 
 pub async fn complete_upload(req: Request, ctx: RouteContext<()>) -> Result<Response> {
     let db = ctx.env.d1("DB")?;
-    if let Err(res) = require_permission(&db, &req, "products.write").await {
+    if let Err(res) = require_permission(&db, &req, &ctx.env, "products.write").await {
         return Ok(res);
     }
     let id = ctx.param("id").cloned().unwrap_or_default();
@@ -380,7 +380,7 @@ pub async fn complete_upload(req: Request, ctx: RouteContext<()>) -> Result<Resp
 
 pub async fn list_uploads(req: Request, ctx: RouteContext<()>) -> Result<Response> {
     let db = ctx.env.d1("DB")?;
-    if let Err(res) = require_permission(&db, &req, "products.read").await {
+    if let Err(res) = require_permission(&db, &req, &ctx.env, "products.read").await {
         return Ok(res);
     }
     // Opportunistic orphan marking

@@ -56,7 +56,7 @@ async fn count_since(db: &D1Database, sql: &str, since: &str) -> Result<i64> {
 
 pub async fn analytics_summary(req: Request, ctx: RouteContext<()>) -> Result<Response> {
     let db = ctx.env.d1("DB")?;
-    if let Err(res) = require_permission(&db, &req, "audit.read").await {
+    if let Err(res) = require_permission(&db, &req, &ctx.env, "audit.read").await {
         return Ok(res);
     }
 
@@ -178,7 +178,7 @@ fn query_param(url: &Url, key: &str) -> Option<String> {
 
 pub async fn list_audit(req: Request, ctx: RouteContext<()>) -> Result<Response> {
     let db = ctx.env.d1("DB")?;
-    if let Err(res) = require_permission(&db, &req, "audit.read").await {
+    if let Err(res) = require_permission(&db, &req, &ctx.env, "audit.read").await {
         return Ok(res);
     }
 
@@ -235,7 +235,7 @@ pub async fn list_audit(req: Request, ctx: RouteContext<()>) -> Result<Response>
 
 pub async fn export_audit(req: Request, ctx: RouteContext<()>) -> Result<Response> {
     let db = ctx.env.d1("DB")?;
-    if let Err(res) = require_permission(&db, &req, "audit.read").await {
+    if let Err(res) = require_permission(&db, &req, &ctx.env, "audit.read").await {
         return Ok(res);
     }
     let url = req.url()?;

@@ -55,7 +55,7 @@ async fn audit(
 
 pub async fn list_products(req: Request, ctx: RouteContext<()>) -> Result<Response> {
     let db = ctx.env.d1("DB")?;
-    if let Err(res) = require_permission(&db, &req, "products.read").await {
+    if let Err(res) = require_permission(&db, &req, &ctx.env, "products.read").await {
         return Ok(res);
     }
     let url = req.url()?;
@@ -117,7 +117,7 @@ pub async fn list_products(req: Request, ctx: RouteContext<()>) -> Result<Respon
 
 pub async fn create_product(mut req: Request, ctx: RouteContext<()>) -> Result<Response> {
     let db = ctx.env.d1("DB")?;
-    let session = match require_permission(&db, &req, "products.write").await {
+    let session = match require_permission(&db, &req, &ctx.env, "products.write").await {
         Ok(s) => s,
         Err(res) => return Ok(res),
     };
@@ -170,7 +170,7 @@ pub async fn create_product(mut req: Request, ctx: RouteContext<()>) -> Result<R
 
 pub async fn list_customers(req: Request, ctx: RouteContext<()>) -> Result<Response> {
     let db = ctx.env.d1("DB")?;
-    if let Err(res) = require_permission(&db, &req, "licenses.read").await {
+    if let Err(res) = require_permission(&db, &req, &ctx.env, "licenses.read").await {
         return Ok(res);
     }
     let url = req.url()?;
@@ -254,7 +254,7 @@ pub async fn list_customers(req: Request, ctx: RouteContext<()>) -> Result<Respo
 
 pub async fn create_customer(mut req: Request, ctx: RouteContext<()>) -> Result<Response> {
     let db = ctx.env.d1("DB")?;
-    let session = match require_permission(&db, &req, "licenses.write").await {
+    let session = match require_permission(&db, &req, &ctx.env, "licenses.write").await {
         Ok(s) => s,
         Err(res) => return Ok(res),
     };
