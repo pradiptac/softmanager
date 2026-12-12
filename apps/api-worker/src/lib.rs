@@ -8,6 +8,7 @@ mod admin_activations;
 mod admin_auth;
 mod admin_catalog;
 mod admin_licenses;
+mod admin_releases;
 mod admin_signing_keys;
 mod admin_uploads;
 mod client_licenses;
@@ -50,7 +51,7 @@ async fn fetch(req: Request, env: Env, _ctx: Context) -> Result<Response> {
             Response::from_json(&HealthResponse {
                 status: "ok".into(),
                 service: "softmanager-api".into(),
-                phase: "10".into(),
+                phase: "11".into(),
             })
         })
         .post_async("/api/v1/admin/auth/login", admin_auth::login)
@@ -113,6 +114,29 @@ async fn fetch(req: Request, env: Env, _ctx: Context) -> Result<Response> {
         .post_async(
             "/api/v1/admin/uploads/:id/complete",
             admin_uploads::complete_upload,
+        )
+        .get_async("/api/v1/admin/channels", admin_releases::list_channels)
+        .get_async("/api/v1/admin/releases", admin_releases::list_releases)
+        .post_async("/api/v1/admin/releases", admin_releases::create_release)
+        .post_async(
+            "/api/v1/admin/releases/:id/files",
+            admin_releases::attach_file,
+        )
+        .post_async(
+            "/api/v1/admin/releases/:id/validate",
+            admin_releases::validate_release,
+        )
+        .post_async(
+            "/api/v1/admin/releases/:id/publish",
+            admin_releases::publish_release,
+        )
+        .post_async(
+            "/api/v1/admin/releases/:id/disable",
+            admin_releases::disable_release,
+        )
+        .post_async(
+            "/api/v1/admin/releases/:id/rollback",
+            admin_releases::rollback_release,
         )
         .get_async("/poc/d1", |_req, ctx| async move {
             let db = ctx.env.d1("DB")?;

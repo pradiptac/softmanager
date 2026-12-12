@@ -102,8 +102,9 @@ Separate process for staging, verifying, patching, rollback, and restart — not
 | 7 — Device activation | Complete |
 | 8 — Cryptographic leases | Complete |
 | 9 — Rust SDK | Complete |
-| 10 — R2 artifact upload | Current |
-| 11+ — Releases through production | Not started |
+| 10 — R2 artifact upload | Complete |
+| 11 — Release management | Current |
+| 12+ — Update delivery through production | Not started |
 
 Module inventory: [MODULES.md](./MODULES.md).  
 See [CLOUDFLARE_COMPATIBILITY.md](./CLOUDFLARE_COMPATIBILITY.md) and [ADR/0001-platform-architecture.md](./ADR/0001-platform-architecture.md).
