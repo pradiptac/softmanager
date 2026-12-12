@@ -106,8 +106,9 @@ Separate process for staging, verifying, patching, rollback, and restart — not
 | 11 — Release management | Complete |
 | 12 — Update authorization + full downloads | Complete |
 | 13 — Differential update toolchain | Complete |
-| 14 — C# / .NET SDK | Current |
-| 15+ — C++ SDK through production | Not started |
+| 14 — C# / .NET SDK | Complete |
+| 15 — C++ SDK | Current |
+| 16+ — Updater through production | Not started |
 
 Module inventory: [MODULES.md](./MODULES.md).  
 See [CLOUDFLARE_COMPATIBILITY.md](./CLOUDFLARE_COMPATIBILITY.md) and [ADR/0001-platform-architecture.md](./ADR/0001-platform-architecture.md).

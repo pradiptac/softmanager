@@ -92,3 +92,22 @@ jobs:
         with:
           dotnet-version: "8.0.x"
       - run: dotnet test --configuration Release
+
+  cpp:
+    name: C++ SDK
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: sdks/cpp
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq cmake g++ libssl-dev libcurl4-openssl-dev nlohmann-json3-dev
+      - name: Configure & build
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build -j$(nproc)
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
