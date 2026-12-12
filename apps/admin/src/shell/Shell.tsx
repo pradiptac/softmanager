@@ -17,16 +17,26 @@ import { PLATFORM_VERSION } from '../releaseInfo'
 const SIDEBAR_KEY = 'softmanager.sidebar.collapsed'
 const GROUPS_KEY = 'softmanager.sidebar.expanded'
 
+/** Accordion: at most one group expanded. */
+function accordionState(openId: string | null): Record<string, boolean> {
+  const next: Record<string, boolean> = {}
+  for (const g of NAV_GROUPS) next[g.id] = g.id === openId
+  return next
+}
+
 function loadExpanded(): Record<string, boolean> {
   try {
     const raw = localStorage.getItem(GROUPS_KEY)
-    if (raw) return JSON.parse(raw) as Record<string, boolean>
+    if (raw) {
+      const parsed = JSON.parse(raw) as Record<string, boolean>
+      const openId = NAV_GROUPS.find((g) => parsed[g.id])?.id ?? null
+      return accordionState(openId)
+    }
   } catch {
     /* ignore */
   }
-  const defaults: Record<string, boolean> = {}
-  for (const g of NAV_GROUPS) defaults[g.id] = !!g.defaultOpen
-  return defaults
+  const openId = NAV_GROUPS.find((g) => g.defaultOpen)?.id ?? null
+  return accordionState(openId)
 }
 
 export function Shell() {
@@ -62,13 +72,26 @@ export function Shell() {
   const filtering = filter.trim().length > 0
   const empty = !top.length && !groups.length && !bottom.length
 
+  // Keep the group for the current route open (and close the others).
+  useEffect(() => {
+    if (filtering) return
+    const match = NAV_GROUPS.find((g) => groupContainsPath(g, location.pathname))
+    if (!match) return
+    setExpanded((prev) => {
+      if (prev[match.id] && Object.values(prev).filter(Boolean).length <= 1) return prev
+      return accordionState(match.id)
+    })
+  }, [location.pathname, filtering])
+
   function toggleGroup(id: string) {
-    setExpanded((prev) => ({ ...prev, [id]: !prev[id] }))
+    setExpanded((prev) => {
+      const opening = !prev[id]
+      return accordionState(opening ? id : null)
+    })
   }
 
   function isOpen(group: NavGroup) {
     if (filtering) return true
-    if (groupContainsPath(group, location.pathname)) return true
     return !!expanded[group.id]
   }
 
