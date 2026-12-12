@@ -95,8 +95,9 @@ Separate process for staging, verifying, patching, rollback, and restart — not
 | 0 — Compatibility PoC | Complete (local + remote) |
 | 1 — Monorepo foundation | Complete |
 | 2 — Database schema | Complete |
-| 3 — API contracts | Current |
-| 4+ — Auth through production | Not started |
+| 3 — API contracts | Complete |
+| 4 — Admin auth | Current |
+| 5+ — Products through production | Not started |
 
 Module inventory: [MODULES.md](./MODULES.md).  
 See [CLOUDFLARE_COMPATIBILITY.md](./CLOUDFLARE_COMPATIBILITY.md) and [ADR/0001-platform-architecture.md](./ADR/0001-platform-architecture.md).

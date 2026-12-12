@@ -75,17 +75,32 @@ VALUES
   ('99999999-9999-9999-9999-999999999904', 'licenses.write', 'Write licenses', NULL, '2026-01-01T00:00:00.000Z'),
   ('99999999-9999-9999-9999-999999999905', 'releases.write', 'Write releases', NULL, '2026-01-01T00:00:00.000Z');
 
--- Fake password hash (not a real credential). Auth lands in Phase 4.
+-- Dev-only password: ChangeMe-Dev-Only!  (Argon2id). Never use in production.
 INSERT OR IGNORE INTO admin_users (id, email, password_hash, status, mfa_enabled, created_at, updated_at)
 VALUES (
   'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa1',
   'admin@example.test',
-  'argon2id$seed_not_a_real_password_hash',
+  '$argon2id$v=19$m=19456,t=2,p=1$3NHf+P1ectzIA9EnSvn3gA$ehMB3K8mYW3EjSaN5nIzc8ymXbFdvGEN4Tds62oV3tM',
   'active',
   0,
   '2026-01-01T00:00:00.000Z',
   '2026-01-01T00:00:00.000Z'
 );
+
+INSERT OR IGNORE INTO admin_permissions (id, permission_code, name, description, created_at)
+VALUES
+  ('99999999-9999-9999-9999-999999999906', 'admins.write', 'Manage administrators', NULL, '2026-01-01T00:00:00.000Z'),
+  ('99999999-9999-9999-9999-999999999907', 'audit.read', 'Read audit logs', NULL, '2026-01-01T00:00:00.000Z');
+
+INSERT OR IGNORE INTO admin_role_permissions (admin_role_id, admin_permission_id, granted_at)
+VALUES
+  ('88888888-8888-8888-8888-888888888801', '99999999-9999-9999-9999-999999999901', '2026-01-01T00:00:00.000Z'),
+  ('88888888-8888-8888-8888-888888888801', '99999999-9999-9999-9999-999999999902', '2026-01-01T00:00:00.000Z'),
+  ('88888888-8888-8888-8888-888888888801', '99999999-9999-9999-9999-999999999903', '2026-01-01T00:00:00.000Z'),
+  ('88888888-8888-8888-8888-888888888801', '99999999-9999-9999-9999-999999999904', '2026-01-01T00:00:00.000Z'),
+  ('88888888-8888-8888-8888-888888888801', '99999999-9999-9999-9999-999999999905', '2026-01-01T00:00:00.000Z'),
+  ('88888888-8888-8888-8888-888888888801', '99999999-9999-9999-9999-999999999906', '2026-01-01T00:00:00.000Z'),
+  ('88888888-8888-8888-8888-888888888801', '99999999-9999-9999-9999-999999999907', '2026-01-01T00:00:00.000Z');
 
 INSERT OR IGNORE INTO admin_user_roles (admin_user_id, admin_role_id, assigned_at)
 VALUES (
