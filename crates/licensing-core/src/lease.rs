@@ -28,7 +28,11 @@ pub enum LeaseError {
     Serialize,
 }
 
-pub fn sign_lease(keypair: &KeyPair, key_id: &str, mut claims: LeaseClaims) -> Result<SignedLease, LeaseError> {
+pub fn sign_lease(
+    keypair: &KeyPair,
+    key_id: &str,
+    mut claims: LeaseClaims,
+) -> Result<SignedLease, LeaseError> {
     claims.signing_key_id = key_id.into();
     if claims.schema_version.is_empty() {
         claims.schema_version = LEASE_SCHEMA_VERSION.into();

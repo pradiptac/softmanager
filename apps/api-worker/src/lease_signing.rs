@@ -13,8 +13,7 @@ use licensing_core::sign_lease;
 use serde::Deserialize;
 use worker::*;
 
-const DEFAULT_SEED_HEX: &str =
-    "0101010101010101010101010101010101010101010101010101010101010101";
+const DEFAULT_SEED_HEX: &str = "0101010101010101010101010101010101010101010101010101010101010101";
 const DEFAULT_KEY_ID: &str = "lease-signing-dev-1";
 
 pub struct SignerContext {
@@ -120,8 +119,7 @@ pub fn mint_lease(
         &signer.key_id,
     );
     claims.updates_until = updates_until;
-    sign_lease(&signer.keypair, &signer.key_id, claims)
-        .map_err(|e| Error::RustError(e.to_string()))
+    sign_lease(&signer.keypair, &signer.key_id, claims).map_err(|e| Error::RustError(e.to_string()))
 }
 
 fn new_lease_id() -> String {
