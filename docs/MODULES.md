@@ -15,6 +15,7 @@
 | `crates/entitlement-core` | Usage vs update entitlement evaluation |
 | `crates/update-core` | Uploads, releases, manifests, eligibility, `sm-delta-v1` (Phases 10–13) |
 | `tools/release-tools` | Trusted offline patch generation (`softmanager-release`) |
+| `sdks/csharp` | C# / .NET client SDK (Phase 14) |
 | `database/migrations` | D1 SQL migrations (`0001` PoC, `0002` core schema) |
 | `database/seeds/dev_seed.sql` | Fake development seed data only |
 | `scripts/test-migrations.sh` | Clean local migrate + FK/unique constraint checks |
