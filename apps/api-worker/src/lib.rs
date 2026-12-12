@@ -52,7 +52,7 @@ async fn fetch(req: Request, env: Env, _ctx: Context) -> Result<Response> {
             Response::from_json(&HealthResponse {
                 status: "ok".into(),
                 service: "softmanager-api".into(),
-                phase: "13".into(),
+                phase: "16".into(),
             })
         })
         .post_async("/api/v1/admin/auth/login", admin_auth::login)
@@ -101,6 +101,10 @@ async fn fetch(req: Request, env: Env, _ctx: Context) -> Result<Response> {
         .get_async(
             "/api/v1/updates/download/:token",
             client_updates::download_with_token,
+        )
+        .post_async(
+            "/api/v1/client/update-result",
+            client_updates::report_update_result,
         )
         .get_async("/api/v1/keys/lease", admin_signing_keys::list_public_keys)
         .get_async(

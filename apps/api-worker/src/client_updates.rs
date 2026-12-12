@@ -2,7 +2,7 @@
 
 use api_contracts::{
     DownloadAuthorizeRequest, DownloadAuthorizeResponse, UpdateCheckRequest, UpdateCheckResponse,
-    UpdateManifestRef,
+    UpdateManifestRef, UpdateResultRequest, UpdateResultResponse,
 };
 use auth_core::new_session_token;
 use crypto_core::{presign_r2_url, sha256_hex, R2PresignConfig};
@@ -579,4 +579,55 @@ pub async fn download_with_token(req: Request, ctx: RouteContext<()>) -> Result<
     let _ = req.method();
 
     Ok(Response::from_bytes(bytes)?.with_headers(headers))
+}
+
+pub async fn report_update_result(mut req: Request, ctx: RouteContext<()>) -> Result<Response> {
+    let db = ctx.env.d1("DB")?;
+    let body: UpdateResultRequest = req.json().await?;
+    let activation_id = body.activation_id.trim();
+    if activation_id.is_empty() || body.release_id.trim().is_empty() {
+        return Response::error("activation_id and release_id required", 400);
+    }
+    let authz = match authorize_context(&db, activation_id, None).await? {
+        Ok(a) => a,
+        Err(e) => return Response::error(e.to_string(), delivery_status(e)),
+    };
+
+    #[derive(Deserialize)]
+    struct Lic {
+        license_id: String,
+    }
+    let lic = db
+        .prepare("SELECT license_id FROM license_activations WHERE id = ?1")
+        .bind(&[authz.input.activation_id.clone().into()])?
+        .first::<Lic>(None)
+        .await?
+        .map(|r| r.license_id)
+        .unwrap_or_default();
+
+    let now = now_iso();
+    let detail = format!(
+        "{}|{}|{}|{}|{}",
+        body.release_id,
+        body.result,
+        body.from_version.clone().unwrap_or_default(),
+        body.to_version.clone().unwrap_or_default(),
+        body.error_code.clone().unwrap_or_default()
+    );
+    let _ = db
+        .prepare(
+            "INSERT INTO license_events (id, license_id, activation_id, event_type, event_result, created_at)
+             VALUES (?1,?2,?3,'update.result',?4,?5)",
+        )
+        .bind(&[
+            new_id().into(),
+            lic.into(),
+            authz.input.activation_id.into(),
+            detail.into(),
+            now.into(),
+        ])?
+        .run()
+        .await;
+
+    Response::from_json(&UpdateResultResponse { accepted: true })
 }
