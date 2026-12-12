@@ -95,7 +95,8 @@ export function Shell() {
     return !!expanded[group.id]
   }
 
-  const userLabel = me?.admin_user_id ?? 'admin'
+  const userLabel = me?.email?.trim() || me?.admin_user_id || 'admin'
+  const roleLabel = me?.roles?.[0]?.replace(/_/g, ' ') || (me?.can_write_licenses ? 'write' : 'read')
   const initials = initialsFromId(userLabel)
 
   function renderLink(item: NavItem, opts?: { child?: boolean }) {
@@ -209,8 +210,10 @@ export function Shell() {
           {!rail && (
             <>
               <div className="user-meta">
-                <div className="user-id">{userLabel}</div>
-                <div className="user-role">{me?.can_write_licenses ? 'write' : 'read'}</div>
+                <div className="user-id" title={me?.admin_user_id}>
+                  {userLabel}
+                </div>
+                <div className="user-role">{roleLabel}</div>
               </div>
               <button type="button" className="secondary user-signout" onClick={() => void logout()}>
                 Sign out

@@ -1,6 +1,7 @@
 export type Health = { status: string; service: string; phase: string; version?: string }
 export type Me = {
   admin_user_id: string
+  email?: string
   roles: string[]
   can_write_licenses: boolean
   can_write_products?: boolean
