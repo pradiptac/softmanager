@@ -50,6 +50,7 @@ export const NAV_GROUPS: NavGroup[] = [
     id: 'licensing',
     label: 'Licensing',
     icon: IconUsers,
+    /** Only one group starts open; accordion keeps a single expansion. */
     defaultOpen: true,
     items: [
       { to: '/products', label: 'Products', icon: IconBox },
@@ -64,7 +65,6 @@ export const NAV_GROUPS: NavGroup[] = [
     id: 'releases',
     label: 'Releases',
     icon: IconRelease,
-    defaultOpen: true,
     items: [
       { to: '/uploads', label: 'Uploads', icon: IconUpload },
       { to: '/channels', label: 'Channels', icon: IconTable },
@@ -82,7 +82,6 @@ export const NAV_GROUPS: NavGroup[] = [
     id: 'system',
     label: 'System',
     icon: IconSystem,
-    defaultOpen: true,
     items: [
       { to: '/system/server', label: 'Server', icon: IconServer },
       { to: '/system/storage', label: 'Storage', icon: IconStorage },
