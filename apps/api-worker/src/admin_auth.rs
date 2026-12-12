@@ -658,7 +658,13 @@ pub async fn change_password(mut req: Request, ctx: RouteContext<()>) -> Result<
         .run()
         .await?;
     revoke_all_sessions(&db, &user.id).await?;
-    let _ = audit(&db, Some(&user.id), "admin.password_changed", Some(&user.id)).await;
+    let _ = audit(
+        &db,
+        Some(&user.id),
+        "admin.password_changed",
+        Some(&user.id),
+    )
+    .await;
     // Re-issue a fresh session so the operator stays signed in after rotation.
     issue_session(&db, &user.id, false).await
 }
@@ -802,14 +808,29 @@ pub async fn reset_password(mut req: Request, ctx: RouteContext<()>) -> Result<R
         .first::<ResetRow>(None)
         .await?;
     let Some(row) = row else {
-        return error_response(401, "UNAUTHORIZED", "Invalid or expired reset token.", false);
+        return error_response(
+            401,
+            "UNAUTHORIZED",
+            "Invalid or expired reset token.",
+            false,
+        );
     };
     if row.used_at.is_some() {
-        return error_response(401, "UNAUTHORIZED", "Invalid or expired reset token.", false);
+        return error_response(
+            401,
+            "UNAUTHORIZED",
+            "Invalid or expired reset token.",
+            false,
+        );
     }
     let exp = row.expires_at.parse::<i64>().unwrap_or(0);
     if exp < now_ms() {
-        return error_response(401, "UNAUTHORIZED", "Invalid or expired reset token.", false);
+        return error_response(
+            401,
+            "UNAUTHORIZED",
+            "Invalid or expired reset token.",
+            false,
+        );
     }
 
     let new_hash =
