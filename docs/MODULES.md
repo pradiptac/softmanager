@@ -9,6 +9,8 @@
 | `crates/domain` | Shared identifiers / status vocabulary |
 | `crates/api-contracts` | Rust types + OpenAPI + JSON Schema for `/api/v1` |
 | `sdks/shared-test-vectors` | Cross-language request/response fixtures |
+| `crates/rust-sdk` | Rust client SDK (activate/validate/offline lease) |
+| `crates/sdk-conformance` | Shared vector conformance tests |
 | `crates/licensing-core` | Portable licensing engine: keys, status, activation seats, lease sign/verify |
 | `crates/entitlement-core` | Usage vs update entitlement evaluation |
 | `crates/update-core` | Update/manifest boundary (stub until Phases 12–14) |
