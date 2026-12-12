@@ -18,7 +18,9 @@
 | Login rate limit | `login_attempts` table — 10 failures / 15 minutes / email |
 | RBAC | Role codes → permission codes; `auth_core::has_permission`; enforced in handlers via `require_permission` |
 | Audit | `admin.login` events in `audit_logs` (no passwords/tokens) |
-| Password reset | Table `password_reset_tokens` reserved; short-lived hashed tokens (handler wiring follows) |
+| Password change | `POST /api/v1/admin/auth/password/change` (session + current password); revokes other sessions and re-issues cookie |
+| Password reset | `password_reset_tokens` (SHA-256 hashed, 1h TTL); `POST .../password/forgot` + `POST .../password/reset`; max 5 requests/hour/account |
+| Reset delivery | Until a mailer is wired, set `PASSWORD_RESET_RETURN_TOKEN=1` so forgot responses may include a one-time `reset_token` for the SPA |
 
 ### Roles (least privilege)
 

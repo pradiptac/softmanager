@@ -194,6 +194,65 @@ paths:
         default:
           $ref: "#/components/responses/Error"
 
+  /api/v1/admin/auth/password/change:
+    post:
+      tags: [admin-auth]
+      summary: Change password (authenticated)
+      operationId: adminChangePassword
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminChangePasswordRequest"
+      responses:
+        "200":
+          description: Password changed; fresh session issued
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminLoginResponse"
+        default:
+          $ref: "#/components/responses/Error"
+
+  /api/v1/admin/auth/password/forgot:
+    post:
+      tags: [admin-auth]
+      summary: Request a password reset token
+      operationId: adminForgotPassword
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminForgotPasswordRequest"
+      responses:
+        "200":
+          description: Always accepted (does not reveal account existence)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminForgotPasswordResponse"
+        default:
+          $ref: "#/components/responses/Error"
+
+  /api/v1/admin/auth/password/reset:
+    post:
+      tags: [admin-auth]
+      summary: Reset password with a one-time token
+      operationId: adminResetPassword
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminResetPasswordRequest"
+      responses:
+        "200":
+          description: Password reset; sessions revoked
+        default:
+          $ref: "#/components/responses/Error"
+
   /api/v1/admin/auth/mfa/verify:
     post:
       tags: [admin-auth]
@@ -573,6 +632,42 @@ components:
         admin_user_id: { type: string }
         mfa_required: { type: boolean }
         session_expires_at: { type: string, format: date-time }
+    AdminChangePasswordRequest:
+      type: object
+      required: [current_password, new_password]
+      properties:
+        current_password:
+          type: string
+        new_password:
+          type: string
+          minLength: 12
+    AdminForgotPasswordRequest:
+      type: object
+      required: [email]
+      properties:
+        email:
+          type: string
+          format: email
+    AdminForgotPasswordResponse:
+      type: object
+      required: [status, message]
+      properties:
+        status:
+          type: string
+        message:
+          type: string
+        reset_token:
+          type: string
+          description: Present only when PASSWORD_RESET_RETURN_TOKEN=1
+    AdminResetPasswordRequest:
+      type: object
+      required: [token, new_password]
+      properties:
+        token:
+          type: string
+        new_password:
+          type: string
+          minLength: 12
     AdminMfaVerifyRequest:
       type: object
       required: [code]

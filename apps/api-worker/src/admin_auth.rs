@@ -2,12 +2,13 @@
 //! Authorization is enforced server-side; cookies are HttpOnly.
 
 use api_contracts::{
+    AdminChangePasswordRequest, AdminForgotPasswordRequest, AdminForgotPasswordResponse,
     AdminLoginRequest, AdminLoginResponse, AdminMfaConfirmRequest, AdminMfaSetupResponse,
-    AdminMfaVerifyRequest, ApiErrorBody, ApiErrorDetail,
+    AdminMfaVerifyRequest, AdminResetPasswordRequest, ApiErrorBody, ApiErrorDetail,
 };
 use auth_core::{
-    generate_totp_secret, has_permission, hash_session_token, new_session_token, verify_password,
-    verify_totp,
+    generate_totp_secret, has_permission, hash_password, hash_session_token, new_session_token,
+    validate_password_strength, verify_password, verify_totp,
 };
 use serde::{Deserialize, Serialize};
 use worker::*;
@@ -16,6 +17,9 @@ const SESSION_COOKIE: &str = "softmanager_session";
 const SESSION_TTL_SECS: i64 = 60 * 60 * 12;
 const LOGIN_WINDOW_SECS: i64 = 15 * 60;
 const LOGIN_MAX_FAILURES: i64 = 10;
+const RESET_TOKEN_TTL_SECS: i64 = 60 * 60;
+const FORGOT_WINDOW_SECS: i64 = 60 * 60;
+const FORGOT_MAX_PER_WINDOW: i64 = 5;
 
 #[derive(Deserialize)]
 struct AdminRow {
@@ -547,6 +551,307 @@ async fn load_roles(db: &D1Database, admin_user_id: &str) -> Result<Vec<String>>
         .await?
         .results::<RoleRow>()?;
     Ok(rows.into_iter().map(|r| r.role_code).collect())
+}
+
+fn return_password_reset_token(env: &Env) -> bool {
+    env.var("PASSWORD_RESET_RETURN_TOKEN")
+        .ok()
+        .map(|v| v.to_string() == "1")
+        .or_else(|| {
+            env.secret("PASSWORD_RESET_RETURN_TOKEN")
+                .ok()
+                .map(|v| v.to_string() == "1")
+        })
+        .unwrap_or(false)
+}
+
+fn password_policy_error() -> Result<Response> {
+    error_response(
+        400,
+        "VALIDATION_FAILED",
+        "Password must be at least 12 characters.",
+        false,
+    )
+}
+
+async fn revoke_all_sessions(db: &D1Database, admin_user_id: &str) -> Result<()> {
+    db.prepare(
+        "UPDATE admin_sessions SET revoked_at = ?1
+         WHERE admin_user_id = ?2 AND revoked_at IS NULL",
+    )
+    .bind(&[now_iso().into(), admin_user_id.into()])?
+    .run()
+    .await?;
+    Ok(())
+}
+
+async fn audit(
+    db: &D1Database,
+    admin_user_id: Option<&str>,
+    action: &str,
+    entity_id: Option<&str>,
+) -> Result<()> {
+    db.prepare(
+        "INSERT INTO audit_logs (id, admin_user_id, action, entity_type, entity_id, created_at)
+         VALUES (?1, ?2, ?3, 'admin_user', ?4, ?5)",
+    )
+    .bind(&[
+        new_session_token()
+            .unwrap_or_else(|_| "audit".into())
+            .into(),
+        admin_user_id.unwrap_or_default().into(),
+        action.into(),
+        entity_id.unwrap_or_default().into(),
+        now_iso().into(),
+    ])?
+    .run()
+    .await?;
+    Ok(())
+}
+
+/// Change password for the authenticated admin (requires current password).
+pub async fn change_password(mut req: Request, ctx: RouteContext<()>) -> Result<Response> {
+    let db = ctx.env.d1("DB")?;
+    let body: AdminChangePasswordRequest = match req.json().await {
+        Ok(b) => b,
+        Err(_) => {
+            return error_response(
+                400,
+                "VALIDATION_FAILED",
+                "Request body must include current_password and new_password.",
+                false,
+            );
+        }
+    };
+    if validate_password_strength(&body.new_password).is_err() {
+        return password_policy_error();
+    }
+    let Some(session) = load_session(&db, &req).await? else {
+        return error_response(401, "UNAUTHORIZED", "Not authenticated.", false);
+    };
+    let user = db
+        .prepare(
+            "SELECT id, email, password_hash, status, mfa_enabled, mfa_secret
+             FROM admin_users WHERE id = ?1",
+        )
+        .bind(&[session.admin_user_id.clone().into()])?
+        .first::<AdminRow>(None)
+        .await?
+        .ok_or_else(|| Error::RustError("user missing".into()))?;
+    if user.status != "active"
+        || !verify_password(&body.current_password, &user.password_hash).unwrap_or(false)
+    {
+        return error_response(401, "UNAUTHORIZED", "Current password is incorrect.", false);
+    }
+    if body.current_password == body.new_password {
+        return error_response(
+            400,
+            "VALIDATION_FAILED",
+            "New password must differ from the current password.",
+            false,
+        );
+    }
+    let new_hash =
+        hash_password(&body.new_password).map_err(|e| Error::RustError(e.to_string()))?;
+    db.prepare("UPDATE admin_users SET password_hash = ?1, updated_at = ?2 WHERE id = ?3")
+        .bind(&[new_hash.into(), now_iso().into(), user.id.clone().into()])?
+        .run()
+        .await?;
+    revoke_all_sessions(&db, &user.id).await?;
+    let _ = audit(&db, Some(&user.id), "admin.password_changed", Some(&user.id)).await;
+    // Re-issue a fresh session so the operator stays signed in after rotation.
+    issue_session(&db, &user.id, false).await
+}
+
+/// Request a password reset token (always returns a generic acceptance message).
+pub async fn forgot_password(mut req: Request, ctx: RouteContext<()>) -> Result<Response> {
+    let db = ctx.env.d1("DB")?;
+    let body: AdminForgotPasswordRequest = match req.json().await {
+        Ok(b) => b,
+        Err(_) => {
+            return error_response(
+                400,
+                "VALIDATION_FAILED",
+                "Request body must include email.",
+                false,
+            );
+        }
+    };
+    let email = body.email.trim().to_ascii_lowercase();
+    if email.is_empty() {
+        return error_response(
+            400,
+            "VALIDATION_FAILED",
+            "Request body must include email.",
+            false,
+        );
+    }
+
+    let generic = AdminForgotPasswordResponse {
+        status: "accepted".into(),
+        message: "If an account exists for that email, a password reset was prepared.".into(),
+        reset_token: None,
+    };
+
+    let user = db
+        .prepare(
+            "SELECT id, email, password_hash, status, mfa_enabled, mfa_secret
+             FROM admin_users WHERE email = ?1",
+        )
+        .bind(&[email.clone().into()])?
+        .first::<AdminRow>(None)
+        .await?;
+
+    let Some(user) = user.filter(|u| u.status == "active") else {
+        return Response::from_json(&generic);
+    };
+
+    let cutoff = format_iso(now_ms() - FORGOT_WINDOW_SECS * 1000);
+    #[derive(Deserialize)]
+    struct CountRow {
+        c: i64,
+    }
+    let recent = db
+        .prepare(
+            "SELECT COUNT(*) as c FROM password_reset_tokens
+             WHERE admin_user_id = ?1 AND created_at >= ?2",
+        )
+        .bind(&[user.id.clone().into(), cutoff.into()])?
+        .first::<CountRow>(None)
+        .await?
+        .map(|r| r.c)
+        .unwrap_or(0);
+    if recent >= FORGOT_MAX_PER_WINDOW {
+        return error_response(
+            429,
+            "RATE_LIMITED",
+            "Too many password reset requests. Try again later.",
+            true,
+        );
+    }
+
+    let token = new_session_token().map_err(|e| Error::RustError(e.to_string()))?;
+    let token_hash = hash_session_token(&token);
+    let now = now_ms();
+    let exp = now + RESET_TOKEN_TTL_SECS * 1000;
+    db.prepare(
+        "INSERT INTO password_reset_tokens (id, admin_user_id, token_hash, expires_at, created_at)
+         VALUES (?1, ?2, ?3, ?4, ?5)",
+    )
+    .bind(&[
+        new_session_token()
+            .unwrap_or_else(|_| "reset".into())
+            .into(),
+        user.id.clone().into(),
+        token_hash.into(),
+        format_iso(exp).into(),
+        format_iso(now).into(),
+    ])?
+    .run()
+    .await?;
+    let _ = audit(
+        &db,
+        Some(&user.id),
+        "admin.password_reset_requested",
+        Some(&user.id),
+    )
+    .await;
+
+    let mut response = generic;
+    if return_password_reset_token(&ctx.env) {
+        response.reset_token = Some(token);
+    }
+    Response::from_json(&response)
+}
+
+/// Complete a password reset with a one-time token; revokes all sessions.
+pub async fn reset_password(mut req: Request, ctx: RouteContext<()>) -> Result<Response> {
+    let db = ctx.env.d1("DB")?;
+    let body: AdminResetPasswordRequest = match req.json().await {
+        Ok(b) => b,
+        Err(_) => {
+            return error_response(
+                400,
+                "VALIDATION_FAILED",
+                "Request body must include token and new_password.",
+                false,
+            );
+        }
+    };
+    if body.token.trim().is_empty() {
+        return error_response(400, "VALIDATION_FAILED", "Reset token is required.", false);
+    }
+    if validate_password_strength(&body.new_password).is_err() {
+        return password_policy_error();
+    }
+
+    let token_hash = hash_session_token(body.token.trim());
+    #[derive(Deserialize)]
+    struct ResetRow {
+        id: String,
+        admin_user_id: String,
+        expires_at: String,
+        used_at: Option<String>,
+    }
+    let row = db
+        .prepare(
+            "SELECT id, admin_user_id, expires_at, used_at FROM password_reset_tokens
+             WHERE token_hash = ?1",
+        )
+        .bind(&[token_hash.into()])?
+        .first::<ResetRow>(None)
+        .await?;
+    let Some(row) = row else {
+        return error_response(401, "UNAUTHORIZED", "Invalid or expired reset token.", false);
+    };
+    if row.used_at.is_some() {
+        return error_response(401, "UNAUTHORIZED", "Invalid or expired reset token.", false);
+    }
+    let exp = row.expires_at.parse::<i64>().unwrap_or(0);
+    if exp < now_ms() {
+        return error_response(401, "UNAUTHORIZED", "Invalid or expired reset token.", false);
+    }
+
+    let new_hash =
+        hash_password(&body.new_password).map_err(|e| Error::RustError(e.to_string()))?;
+    db.prepare("UPDATE admin_users SET password_hash = ?1, updated_at = ?2 WHERE id = ?3")
+        .bind(&[
+            new_hash.into(),
+            now_iso().into(),
+            row.admin_user_id.clone().into(),
+        ])?
+        .run()
+        .await?;
+    db.prepare("UPDATE password_reset_tokens SET used_at = ?1 WHERE id = ?2")
+        .bind(&[now_iso().into(), row.id.into()])?
+        .run()
+        .await?;
+    // Invalidate unused sibling tokens for this admin.
+    let _ = db
+        .prepare(
+            "UPDATE password_reset_tokens SET used_at = ?1
+             WHERE admin_user_id = ?2 AND used_at IS NULL",
+        )
+        .bind(&[now_iso().into(), row.admin_user_id.clone().into()])?
+        .run()
+        .await;
+    revoke_all_sessions(&db, &row.admin_user_id).await?;
+    let _ = audit(
+        &db,
+        Some(&row.admin_user_id),
+        "admin.password_reset_completed",
+        Some(&row.admin_user_id),
+    )
+    .await;
+
+    let mut res = Response::from_json(&OkMessage {
+        status: "password_reset",
+    })?;
+    res.headers_mut().set(
+        "Set-Cookie",
+        &format!("{SESSION_COOKIE}=; HttpOnly; Secure; Path=/; SameSite=Strict; Max-Age=0"),
+    )?;
+    Ok(res)
 }
 
 /// Require an authenticated admin with `permission`.

@@ -25,12 +25,16 @@ export const NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
+    label: 'Developers',
+    items: [{ to: '/sdks', label: 'SDK downloads' }],
+  },
+  {
     label: 'Operations',
     items: [{ to: '/audit', label: 'Audit' }],
   },
   {
     label: 'Account',
-    items: [{ to: '/account', label: 'MFA & session' }],
+    items: [{ to: '/account', label: 'Password & MFA' }],
   },
 ]
 

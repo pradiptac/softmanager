@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
+import { apiJson, errMessage } from '../api'
 import { useAuth } from '../auth'
 
 export function AccountPage() {
@@ -12,9 +13,16 @@ export function AccountPage() {
     startMfaSetup,
     confirmMfa,
     logout,
+    refresh,
+    setMessage,
   } = useAuth()
   const [code, setCode] = useState('')
   const [busy, setBusy] = useState(false)
+  const [currentPassword, setCurrentPassword] = useState('')
+  const [newPassword, setNewPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [passwordError, setPasswordError] = useState('')
+  const [passwordOk, setPasswordOk] = useState('')
 
   async function onConfirm(e: FormEvent) {
     e.preventDefault()
@@ -22,6 +30,39 @@ export function AccountPage() {
     await confirmMfa(code)
     setCode('')
     setBusy(false)
+  }
+
+  async function onChangePassword(e: FormEvent) {
+    e.preventDefault()
+    setPasswordError('')
+    setPasswordOk('')
+    if (newPassword.length < 12) {
+      setPasswordError('Password must be at least 12 characters.')
+      return
+    }
+    if (newPassword !== confirmPassword) {
+      setPasswordError('New passwords do not match.')
+      return
+    }
+    setBusy(true)
+    const res = await apiJson('/api/v1/admin/auth/password/change', {
+      method: 'POST',
+      body: JSON.stringify({
+        current_password: currentPassword,
+        new_password: newPassword,
+      }),
+    })
+    setBusy(false)
+    if (!res.ok) {
+      setPasswordError(errMessage(res.data, res.status))
+      return
+    }
+    setCurrentPassword('')
+    setNewPassword('')
+    setConfirmPassword('')
+    setPasswordOk('Password updated. Other sessions were signed out.')
+    setMessage('Password updated')
+    await refresh()
   }
 
   return (
@@ -39,6 +80,50 @@ export function AccountPage() {
         <button type="button" className="secondary" onClick={() => void logout()}>
           Sign out
         </button>
+      </section>
+
+      <section className="panel">
+        <h2>Change password</h2>
+        <p className="muted">Requires your current password. Minimum 12 characters.</p>
+        <form className="stack" onSubmit={(e) => void onChangePassword(e)}>
+          <label>
+            Current password
+            <input
+              type="password"
+              value={currentPassword}
+              onChange={(e) => setCurrentPassword(e.target.value)}
+              autoComplete="current-password"
+              required
+            />
+          </label>
+          <label>
+            New password
+            <input
+              type="password"
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              autoComplete="new-password"
+              required
+              minLength={12}
+            />
+          </label>
+          <label>
+            Confirm new password
+            <input
+              type="password"
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              autoComplete="new-password"
+              required
+              minLength={12}
+            />
+          </label>
+          <button type="submit" disabled={busy}>
+            Update password
+          </button>
+        </form>
+        {passwordOk ? <p className="ok">{passwordOk}</p> : null}
+        {passwordError ? <p className="warn">{passwordError}</p> : null}
       </section>
 
       <section className="panel">

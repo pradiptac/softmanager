@@ -22,3 +22,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Generated SDK download archives (created by scripts/pack-sdk-downloads.sh)
+public/sdk/*.zip

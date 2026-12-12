@@ -9,7 +9,7 @@ mod permissions;
 mod session;
 
 pub use mfa::{generate_totp_secret, verify_totp, TotpError};
-pub use password::{hash_password, verify_password, PasswordError};
+pub use password::{hash_password, validate_password_strength, verify_password, PasswordError};
 pub use permissions::{has_permission, RoleCode, ROLE_PERMISSIONS};
 pub use session::{hash_session_token, new_session_token, SessionError};
 

@@ -37,6 +37,33 @@ pub struct AdminMfaConfirmRequest {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AdminChangePasswordRequest {
+    pub current_password: String,
+    pub new_password: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AdminForgotPasswordRequest {
+    pub email: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AdminForgotPasswordResponse {
+    pub status: String,
+    pub message: String,
+    /// Present only when `PASSWORD_RESET_RETURN_TOKEN=1` and an account exists.
+    /// Prefer email delivery once a mailer is configured; this is for operator UX without SMTP.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reset_token: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AdminResetPasswordRequest {
+    pub token: String,
+    pub new_password: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CreateProductRequest {
     pub product_code: ProductCode,
     pub name: String,

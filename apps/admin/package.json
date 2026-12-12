@@ -4,6 +4,7 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
+    "prebuild": "bash ../../scripts/pack-sdk-downloads.sh",
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",

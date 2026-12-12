@@ -7,10 +7,13 @@ import { ActivationsPage } from './pages/Activations'
 import { AuditPage } from './pages/Audit'
 import { CustomersPage } from './pages/Customers'
 import { DashboardPage } from './pages/Dashboard'
+import { ForgotPasswordPage } from './pages/ForgotPassword'
 import { LicensesPage } from './pages/Licenses'
 import { LoginPage } from './pages/Login'
 import { ProductsPage } from './pages/Products'
 import { ReleasesPage } from './pages/Releases'
+import { ResetPasswordPage } from './pages/ResetPassword'
+import { SdksPage } from './pages/Sdks'
 import { SigningKeysPage } from './pages/SigningKeys'
 import { UploadsPage } from './pages/Uploads'
 import './styles.css'
@@ -21,6 +24,8 @@ export default function App() {
       <BrowserRouter>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+          <Route path="/reset-password" element={<ResetPasswordPage />} />
           <Route
             element={
               <RequireAuth>
@@ -36,6 +41,7 @@ export default function App() {
             <Route path="uploads" element={<UploadsPage />} />
             <Route path="releases" element={<ReleasesPage />} />
             <Route path="signing-keys" element={<SigningKeysPage />} />
+            <Route path="sdks" element={<SdksPage />} />
             <Route path="audit" element={<AuditPage />} />
             <Route path="account" element={<AccountPage />} />
           </Route>

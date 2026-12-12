@@ -11,6 +11,8 @@ pub enum PasswordError {
     Hash,
     #[error("password verification failed")]
     Verify,
+    #[error("password does not meet strength requirements")]
+    Weak,
 }
 
 pub fn hash_password(password: &str) -> Result<String, PasswordError> {
@@ -29,6 +31,14 @@ pub fn verify_password(password: &str, password_hash: &str) -> Result<bool, Pass
         .is_ok())
 }
 
+/// Softmanager admin password policy: at least 12 characters.
+pub fn validate_password_strength(password: &str) -> Result<(), PasswordError> {
+    if password.chars().count() < 12 {
+        return Err(PasswordError::Weak);
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -39,5 +49,11 @@ mod tests {
         assert!(verify_password("correct horse battery staple", &hash).unwrap());
         assert!(!verify_password("wrong", &hash).unwrap());
         assert!(hash.starts_with("$argon2"));
+    }
+
+    #[test]
+    fn password_strength_requires_twelve_chars() {
+        assert!(validate_password_strength("short").is_err());
+        assert!(validate_password_strength("twelve chars!").is_ok());
     }
 }

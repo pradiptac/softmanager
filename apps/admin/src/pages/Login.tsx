@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { Navigate } from 'react-router-dom'
+import { Link, Navigate } from 'react-router-dom'
 import { useAuth } from '../auth'
 
 export function LoginPage() {
@@ -79,6 +79,11 @@ export function LoginPage() {
           </form>
         )}
         {message ? <p className="warn">{message}</p> : null}
+        {!mfa ? (
+          <p className="muted" style={{ marginTop: '1rem' }}>
+            <Link to="/forgot-password">Forgot password?</Link>
+          </p>
+        ) : null}
       </div>
     </div>
   )

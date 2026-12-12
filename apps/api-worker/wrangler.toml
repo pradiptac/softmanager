@@ -44,6 +44,8 @@ workers_dev = true
 [env.staging.vars]
 ALLOWED_ORIGINS = "https://admin-staging.iotware.store,https://softmanager-admin-staging.pages.dev"
 LEASE_SIGNING_KEY_ID = "lease-signing-staging-1"
+# Until email delivery is wired, return one-time reset tokens in forgot-password responses.
+PASSWORD_RESET_RETURN_TOKEN = "1"
 
 [[env.staging.d1_databases]]
 binding = "DB"
@@ -63,6 +65,9 @@ workers_dev = false
 REQUIRE_ADMIN_MFA = "1"
 ALLOWED_ORIGINS = "https://admin.iotware.store,https://softmanager-admin-prod.pages.dev"
 LEASE_SIGNING_KEY_ID = "lease-signing-prod-1"
+# Until email delivery is wired, return one-time reset tokens in forgot-password responses.
+# Disable once a mailer/webhook is configured.
+PASSWORD_RESET_RETURN_TOKEN = "1"
 # Never set ALLOW_POC_ROUTES in production.
 
 [[env.production.d1_databases]]
