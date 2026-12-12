@@ -5,6 +5,7 @@
 //! Business logic stays in `crates/*`; handlers only adapt HTTP ↔ domain.
 
 mod admin_activations;
+mod admin_analytics;
 mod admin_auth;
 mod admin_catalog;
 mod admin_licenses;
@@ -52,7 +53,7 @@ async fn fetch(req: Request, env: Env, _ctx: Context) -> Result<Response> {
             Response::from_json(&HealthResponse {
                 status: "ok".into(),
                 service: "softmanager-api".into(),
-                phase: "16".into(),
+                phase: "17".into(),
             })
         })
         .post_async("/api/v1/admin/auth/login", admin_auth::login)
@@ -106,6 +107,12 @@ async fn fetch(req: Request, env: Env, _ctx: Context) -> Result<Response> {
             "/api/v1/client/update-result",
             client_updates::report_update_result,
         )
+        .get_async(
+            "/api/v1/admin/analytics/summary",
+            admin_analytics::analytics_summary,
+        )
+        .get_async("/api/v1/admin/audit", admin_analytics::list_audit)
+        .get_async("/api/v1/admin/audit/export", admin_analytics::export_audit)
         .get_async("/api/v1/keys/lease", admin_signing_keys::list_public_keys)
         .get_async(
             "/api/v1/admin/signing-keys",

@@ -51,6 +51,27 @@ type ReleaseItem = {
   status: string
   validated_at?: string
 }
+type AnalyticsSummary = {
+  products: number
+  customers: number
+  licenses_by_status: { label: string; count: number }[]
+  activations_active: number
+  validations_ok_24h: number
+  validation_failures_24h: number
+  releases_by_channel: { label: string; count: number }[]
+  download_authorizations_24h: number
+  update_results_24h: number
+  artifact_uploads: number
+  notes: string[]
+}
+type AuditItem = {
+  id: string
+  action: string
+  entity_type: string
+  entity_id?: string
+  created_at: string
+  request_id?: string
+}
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? 'http://127.0.0.1:8787'
 
@@ -69,6 +90,8 @@ export default function App() {
   const [uploadProductId, setUploadProductId] = useState('')
   const [uploadFile, setUploadFile] = useState<File | null>(null)
   const [releases, setReleases] = useState<ReleaseItem[]>([])
+  const [analytics, setAnalytics] = useState<AnalyticsSummary | null>(null)
+  const [auditItems, setAuditItems] = useState<AuditItem[]>([])
   const [relVersion, setRelVersion] = useState('1.0.0')
   const [relUploadId, setRelUploadId] = useState('')
   const [productCode, setProductCode] = useState('')
@@ -129,6 +152,14 @@ export default function App() {
       credentials: 'include',
     })
     if (rel.ok) setReleases((await rel.json()).items ?? [])
+    const an = await fetch(`${API_BASE}/api/v1/admin/analytics/summary`, {
+      credentials: 'include',
+    })
+    if (an.ok) setAnalytics(await an.json())
+    const au = await fetch(`${API_BASE}/api/v1/admin/audit?limit=25`, {
+      credentials: 'include',
+    })
+    if (au.ok) setAuditItems((await au.json()).items ?? [])
   }
 
   async function uploadArtifact(e: FormEvent) {
@@ -363,6 +394,71 @@ export default function App() {
           </form>
         ) : (
           <>
+            {analytics && (
+              <section className="panel">
+                <h2>Operations</h2>
+                <ul className="list">
+                  <li>
+                    Products {analytics.products} · Customers {analytics.customers} ·
+                    Active activations {analytics.activations_active} · Uploads{' '}
+                    {analytics.artifact_uploads}
+                  </li>
+                  <li>
+                    Validations (24h) ok {analytics.validations_ok_24h} · failures{' '}
+                    {analytics.validation_failures_24h}
+                  </li>
+                  <li>
+                    Downloads (24h) {analytics.download_authorizations_24h} · Update
+                    results {analytics.update_results_24h}
+                  </li>
+                  <li>
+                    Licenses:{' '}
+                    {analytics.licenses_by_status
+                      .map((s) => `${s.label}=${s.count}`)
+                      .join(', ') || 'none'}
+                  </li>
+                  <li>
+                    Published by channel:{' '}
+                    {analytics.releases_by_channel
+                      .map((s) => `${s.label}=${s.count}`)
+                      .join(', ') || 'none'}
+                  </li>
+                </ul>
+                <p className="muted">{analytics.notes[0]}</p>
+              </section>
+            )}
+
+            <section className="panel">
+              <h2>Audit</h2>
+              <ul className="list">
+                {auditItems.map((a) => (
+                  <li key={a.id}>
+                    {a.created_at} · {a.action} · {a.entity_type}
+                    {a.entity_id ? ` · ${a.entity_id}` : ''}
+                  </li>
+                ))}
+                {auditItems.length === 0 && (
+                  <li className="muted">No audit events yet</li>
+                )}
+              </ul>
+              <button
+                type="button"
+                onClick={async () => {
+                  const res = await fetch(
+                    `${API_BASE}/api/v1/admin/audit/export`,
+                    { credentials: 'include' },
+                  )
+                  setMessage(
+                    res.ok
+                      ? 'Audit export ready (payloads redacted)'
+                      : `Export failed (${res.status})`,
+                  )
+                }}
+              >
+                Export audit (redacted)
+              </button>
+            </section>
+
             <div className="panel row">
               <div>
                 <p className="label">Signed in</p>
