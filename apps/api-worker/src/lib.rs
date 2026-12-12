@@ -6,12 +6,12 @@
 
 mod admin_activations;
 mod admin_analytics;
-mod admin_system;
 mod admin_auth;
 mod admin_catalog;
 mod admin_licenses;
 mod admin_releases;
 mod admin_signing_keys;
+mod admin_system;
 mod admin_uploads;
 mod client_licenses;
 mod client_updates;

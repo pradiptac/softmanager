@@ -142,10 +142,7 @@ pub async fn system_status(req: Request, ctx: RouteContext<()>) -> Result<Respon
     let require_mfa = env_flag(&ctx.env, "REQUIRE_ADMIN_MFA");
     let reset_token = env_flag(&ctx.env, "PASSWORD_RESET_RETURN_TOKEN");
 
-    let cf_ray = req
-        .headers()
-        .get("cf-ray")?
-        .unwrap_or_else(|| "n/a".into());
+    let cf_ray = req.headers().get("cf-ray")?.unwrap_or_else(|| "n/a".into());
     let region_hint = cf_ray
         .split('-')
         .nth(1)
@@ -213,8 +210,11 @@ pub async fn system_status(req: Request, ctx: RouteContext<()>) -> Result<Respon
         "SELECT COUNT(*) as c FROM artifact_uploads WHERE object_key IS NOT NULL AND object_key != ''",
     )
     .await?;
-    let releases_with_files =
-        count_sql(&db, "SELECT COUNT(DISTINCT release_id) as c FROM release_files").await?;
+    let releases_with_files = count_sql(
+        &db,
+        "SELECT COUNT(DISTINCT release_id) as c FROM release_files",
+    )
+    .await?;
 
     #[derive(Deserialize)]
     struct StatusCount {
@@ -256,8 +256,9 @@ pub async fn system_status(req: Request, ctx: RouteContext<()>) -> Result<Respon
         server_suggestions.push(Suggestion {
             severity: "warn",
             title: "Admin MFA not required".into(),
-            detail: "Set REQUIRE_ADMIN_MFA=1 on production Workers to enforce TOTP for administrators."
-                .into(),
+            detail:
+                "Set REQUIRE_ADMIN_MFA=1 on production Workers to enforce TOTP for administrators."
+                    .into(),
         });
     }
     if reset_token {
@@ -289,8 +290,9 @@ pub async fn system_status(req: Request, ctx: RouteContext<()>) -> Result<Respon
         server_suggestions.push(Suggestion {
             severity: "good",
             title: "Control plane looks healthy".into(),
-            detail: "Health endpoint is ok, core bindings are present, and no critical alerts fired."
-                .into(),
+            detail:
+                "Health endpoint is ok, core bindings are present, and no critical alerts fired."
+                    .into(),
         });
     }
 
@@ -364,8 +366,7 @@ pub async fn system_status(req: Request, ctx: RouteContext<()>) -> Result<Respon
     }
     if validations_failed > 0 {
         let rate = if validations_ok + validations_failed > 0 {
-            (validations_failed as f64) * 100.0
-                / ((validations_ok + validations_failed) as f64)
+            (validations_failed as f64) * 100.0 / ((validations_ok + validations_failed) as f64)
         } else {
             0.0
         };
