@@ -99,8 +99,9 @@ Separate process for staging, verifying, patching, rollback, and restart — not
 | 4 — Admin auth | Complete |
 | 5 — Products & customers | Complete |
 | 6 — Licensing engine | Complete |
-| 7 — Device activation | Current |
-| 8+ — Leases through production | Not started |
+| 7 — Device activation | Complete |
+| 8 — Cryptographic leases | Current |
+| 9+ — SDKs through production | Not started |
 
 Module inventory: [MODULES.md](./MODULES.md).  
 See [CLOUDFLARE_COMPATIBILITY.md](./CLOUDFLARE_COMPATIBILITY.md) and [ADR/0001-platform-architecture.md](./ADR/0001-platform-architecture.md).

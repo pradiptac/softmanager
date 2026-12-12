@@ -7,10 +7,13 @@ publish.workspace = true
 description = "Portable licensing engine (Phase 6). Binding-free."
 
 [dependencies]
+api-contracts = { path = "../api-contracts" }
+crypto-core = { path = "../crypto-core" }
 hex = "0.4"
 hmac = "0.12"
 rand_core = { version = "0.6", features = ["getrandom"] }
 serde = { workspace = true }
+serde_json = { workspace = true }
 sha2 = "0.10"
 thiserror = { workspace = true }
 

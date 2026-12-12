@@ -1,2 +1,4 @@
 # Local secrets (never commit real .dev.vars).
 # LICENSE_KEY_PEPPER=replace-with-long-random-pepper
+# LEASE_SIGNING_SEED=0101010101010101010101010101010101010101010101010101010101010101
+# LEASE_SIGNING_KEY_ID=lease-signing-dev-1

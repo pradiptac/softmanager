@@ -8,6 +8,7 @@
 
 mod activation;
 mod keys;
+mod lease;
 mod status;
 mod types;
 
@@ -18,6 +19,7 @@ pub use activation::{
 pub use keys::{
     generate_license_key, hash_license_key, hint_from_key, verify_license_key, KeyError,
 };
+pub use lease::{sign_lease, verify_lease, LeaseError};
 pub use status::{apply_transition, LicenseTransition, TransitionError};
 pub use types::{
     LicenseStatus, LicenseType, UpdateEntitlementStatus, UsageStillValid, ISSUE_KEY_ALPHABET,

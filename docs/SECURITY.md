@@ -36,6 +36,8 @@ Do not log API tokens, session cookies, MFA secrets, license plaintext, or signi
 
 Activation (Phase 7): failed attempts are rate-limited by device fingerprint hash; invalid keys return a uniform `LICENSE_INVALID` without revealing key existence. Seat allocation uses conditional D1 inserts plus overflow rollback.
 
+Leases (Phase 8): Ed25519 over canonical JSON; private seed only in `LEASE_SIGNING_SEED`. See [LEASES.md](./LEASES.md) for threat model and rotation.
+
 ## Current PoC surface
 
 `/poc/*` routes exist for Phase 0 feasibility only and will be removed or gated before production acceptance.

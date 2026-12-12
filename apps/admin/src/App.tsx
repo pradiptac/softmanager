@@ -30,6 +30,12 @@ type Activation = {
   activated_at: string
   last_validated_at?: string
 }
+type SigningKey = {
+  key_id: string
+  public_key: string
+  status: string
+  algorithm: string
+}
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? 'http://127.0.0.1:8787'
 
@@ -43,6 +49,7 @@ export default function App() {
   const [customers, setCustomers] = useState<Customer[]>([])
   const [licenses, setLicenses] = useState<License[]>([])
   const [activations, setActivations] = useState<Activation[]>([])
+  const [signingKeys, setSigningKeys] = useState<SigningKey[]>([])
   const [productCode, setProductCode] = useState('')
   const [productName, setProductName] = useState('')
   const [customerCode, setCustomerCode] = useState('')
@@ -89,6 +96,10 @@ export default function App() {
     if (c.ok) setCustomers((await c.json()).items ?? [])
     if (l.ok) setLicenses((await l.json()).items ?? [])
     await loadActivations(filterLicenseId || undefined)
+    const keys = await fetch(`${API_BASE}/api/v1/admin/signing-keys`, {
+      credentials: 'include',
+    })
+    if (keys.ok) setSigningKeys((await keys.json()).items ?? [])
   }
 
   useEffect(() => {
@@ -466,6 +477,48 @@ export default function App() {
                 ))}
                 {activations.length === 0 && (
                   <li className="muted">No activations yet</li>
+                )}
+              </ul>
+            </section>
+
+            <section className="panel">
+              <h2>Lease signing keys</h2>
+              <p className="muted">
+                Public keys only. Private seed stays in Worker secrets.
+              </p>
+              <div className="actions">
+                <button
+                  type="button"
+                  disabled={!me.can_write_licenses}
+                  onClick={async () => {
+                    const res = await fetch(
+                      `${API_BASE}/api/v1/admin/signing-keys/publish`,
+                      { method: 'POST', credentials: 'include' },
+                    )
+                    setMessage(
+                      res.ok
+                        ? 'Published active lease signing public key'
+                        : `Publish failed (${res.status})`,
+                    )
+                    await loadCatalog()
+                  }}
+                >
+                  Publish active key
+                </button>
+              </div>
+              <ul className="list">
+                {signingKeys.map((k) => (
+                  <li key={k.key_id}>
+                    <div>
+                      <strong>{k.key_id}</strong> · {k.status} · {k.algorithm}
+                      <div className="muted" style={{ wordBreak: 'break-all' }}>
+                        {k.public_key}
+                      </div>
+                    </div>
+                  </li>
+                ))}
+                {signingKeys.length === 0 && (
+                  <li className="muted">No keys published</li>
                 )}
               </ul>
             </section>

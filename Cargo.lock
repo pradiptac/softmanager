@@ -159,6 +159,7 @@ dependencies = [
  "getrandom",
  "hex",
  "rand_core",
+ "serde_json",
  "sha2",
 ]
 
@@ -533,6 +534,8 @@ checksum = "65cd87c9a6d60536580b316ad985726104730a5151c99845f2490428ef91240a"
 name = "licensing-core"
 version = "0.1.0"
 dependencies = [
+ "api-contracts",
+ "crypto-core",
  "getrandom",
  "hex",
  "hmac",

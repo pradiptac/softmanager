@@ -1,14 +1,17 @@
 {
+  "schema_version": "1",
+  "issuer": "softmanager",
+  "audience": "REMOTEDESK",
   "lease_id": "lease-1",
   "license_id": "license-1",
   "activation_id": "activation-1",
   "product_code": "REMOTEDESK",
   "device_id": "stable-client-generated-id",
-  "issued_at": "2026-01-01T00:00:00.000Z",
-  "not_before": "2026-01-01T00:00:00.000Z",
-  "expires_at": "2026-01-02T00:00:00.000Z",
+  "issued_at": "1000",
+  "not_before": "1000",
+  "expires_at": "5000",
   "features": ["feature.remote_access"],
-  "updates_until": "2027-01-01T00:00:00.000Z",
+  "updates_until": "9000",
   "allowed_channels": ["stable"],
   "signing_key_id": "lease-signing-dev-1"
 }
