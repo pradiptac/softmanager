@@ -112,7 +112,7 @@ Separate process for staging, verifying, patching, rollback, and restart — not
 | 17 — Analytics, audit, operations | Complete |
 | 18 — Security audit | Complete |
 | 19 — Production deployment prep | Complete (docs/config; cutover not claimed) |
-| 20 — Acceptance + Pages deploy scaffolding | Current |
+| 20 — Acceptance + Pages deploy scaffolding | Complete (staging/prod Workers smoked) |
 
 Module inventory: [MODULES.md](./MODULES.md).  
 See [CLOUDFLARE_COMPATIBILITY.md](./CLOUDFLARE_COMPATIBILITY.md) and [ADR/0001-platform-architecture.md](./ADR/0001-platform-architecture.md).

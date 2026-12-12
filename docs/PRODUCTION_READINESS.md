@@ -4,11 +4,11 @@ Use with the development guide §21 final acceptance list. Check items only when
 
 ## Environment separation
 
-- [ ] Staging D1/R2/Worker provisioned (real IDs in wrangler)
-- [ ] Production D1/R2/Worker provisioned (real IDs in wrangler)
-- [ ] Distinct secrets per env (pepper, lease seed, R2 keys)
-- [ ] `ALLOW_POC_ROUTES` unset in staging/prod
-- [ ] `REQUIRE_ADMIN_MFA=1` on production
+- [x] Staging D1/R2/Worker provisioned (real IDs in wrangler)
+- [x] Production D1/R2/Worker provisioned (real IDs in wrangler)
+- [x] Distinct secrets per env (pepper, lease seed; R2 S3 keys optional)
+- [x] `ALLOW_POC_ROUTES` unset in staging/prod
+- [x] `REQUIRE_ADMIN_MFA=1` on production
 - [ ] `ALLOWED_ORIGINS` set to production admin HTTPS origin(s)
 
 ## Security
@@ -22,8 +22,8 @@ Use with the development guide §21 final acceptance list. Check items only when
 
 ## Deploy / ops
 
-- [ ] Migrations applied on staging and production
-- [ ] Production smoke tests passed (document hostname + date)
+- [x] Migrations applied on staging and production
+- [x] Production smoke tests passed (`softmanager-api-prod.technoware.workers.dev`, 2026-12-12)
 - [ ] Monitoring/alerts wired to [OPERATIONS.md](./OPERATIONS.md) thresholds
 - [ ] Backup export tested; [BACKUP_RECOVERY.md](./BACKUP_RECOVERY.md) restore drill on staging
 - [ ] GitHub/Cloudflare production approval gate enabled

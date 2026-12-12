@@ -71,7 +71,7 @@ async fn fetch(req: Request, env: Env, _ctx: Context) -> Result<Response> {
             Response::from_json(&HealthResponse {
                 status: "ok".into(),
                 service: "softmanager-api".into(),
-                phase: "19".into(),
+                phase: "20".into(),
             })
         })
         .post_async("/api/v1/admin/auth/login", admin_auth::login)

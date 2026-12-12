@@ -4,11 +4,11 @@
 
 | Env | Worker name | D1 | R2 | Notes |
 | --- | --- | --- | --- | --- |
-| development (default) | `softmanager-api` / `softmanager-api-dev` | `softmanager-poc` | `softmanager-poc-artifacts` | PoC / agent smoke |
-| staging | `softmanager-api-staging` | `softmanager-staging` | `softmanager-staging-artifacts` | Replace placeholder `database_id` before first deploy |
-| production | `softmanager-api-prod` | `softmanager-prod` | `softmanager-prod-artifacts` | `workers_dev = false`; custom domain + HTTPS |
+| development (default) | `softmanager-api` | `softmanager-poc` | `softmanager-poc-artifacts` | `https://softmanager-api.technoware.workers.dev` |
+| staging | `softmanager-api-staging` | `softmanager-staging` | `softmanager-staging-artifacts` | `https://softmanager-api-staging.technoware.workers.dev` — provisioned |
+| production | `softmanager-api-prod` | `softmanager-prod` | `softmanager-prod-artifacts` | `https://softmanager-api-prod.technoware.workers.dev` — provisioned; flip `workers_dev=false` after custom domain |
 
-Configured in `apps/api-worker/wrangler.toml` as `[env.development]`, `[env.staging]`, `[env.production]`.
+Configured in `apps/api-worker/wrangler.toml` as top-level + `[env.staging]` / `[env.production]` (`[env.development]` mirrors PoC).
 
 **Never** copy production signing seeds, license peppers, R2 S3 keys, or customer data into staging/dev.
 
@@ -52,6 +52,6 @@ curl -fsS -o /dev/null -w '%{http_code}\n' "$BASE/poc/d1"   # expect 404
 # Admin login → analytics summary → issue/activate smoke as appropriate
 ```
 
-## Status of this PoC account
+## Status (2026-12-12)
 
-The live `softmanager-api.technoware.workers.dev` Worker is the **development/PoC** deployment. Staging and production database IDs in wrangler remain placeholders until provisioned — **production deployment is not claimed complete** until those resources exist, migrations apply, secrets are set, and the smoke list above succeeds on the production hostname.
+Staging and production D1/R2 are provisioned, migrations 0001–0008 applied, distinct secrets set, Workers deployed, and `./scripts/smoke-api.sh` passed on staging and production hostnames. Remaining for full production readiness: custom domain (`workers_dev=false`), admin Pages + `ALLOWED_ORIGINS`, GitHub Environment reviewers, MFA-enrolled prod admins, and a logged staging restore drill. See [ACCEPTANCE.md](./ACCEPTANCE.md).

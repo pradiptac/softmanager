@@ -1,80 +1,47 @@
 # Final acceptance status (guide §21)
 
-Honest status after Phase 19–20 prep. **Checked only when verified on the named environment.** Production cutover is not claimed.
+Honest status after staging/production Worker cutover (2026-12-12). Production still lacks custom domain + Pages + restore drill.
 
 ## Environments under test
 
-| Env | API host | Notes |
+| Env | API host | Smoke |
 | --- | --- | --- |
-| PoC / development | `https://softmanager-api.technoware.workers.dev` | Live Worker; `/health` reports `phase` of the last **deployed** build (may lag git) |
-| Staging | _(not provisioned)_ | Placeholder D1 ID in wrangler |
-| Production | _(not provisioned)_ | Placeholder D1 ID in wrangler |
+| PoC / development | `https://softmanager-api.technoware.workers.dev` | Redeployed stack tip; `/health` phase `20` after redeploy |
+| Staging | `https://softmanager-api-staging.technoware.workers.dev` | **Passed** `./scripts/smoke-api.sh` (health 200, poc 404, me 401, keys 200, empty login 400) |
+| Production | `https://softmanager-api-prod.technoware.workers.dev` | **Passed** same smoke; `REQUIRE_ADMIN_MFA=1` set; `workers_dev` still true until custom domain |
 
-PoC smoke (`./scripts/smoke-api.sh`) last documented run: `/health` 200, `/poc/d1` 404, unauthenticated admin 401, lease public keys 200.
+Distinct `LICENSE_KEY_PEPPER` / `LEASE_SIGNING_SEED` per env. `ALLOW_POC_ROUTES` unset on staging/prod.
 
 ## Platform
 
 | Item | PoC | Staging | Prod |
 | --- | --- | --- | --- |
-| Multiple products can be managed | Implemented (API + admin); operator verify | | |
-| Products have independent configurations | Implemented | | |
-| Customers can own multiple licenses | Implemented | | |
-| Admin roles and permissions work | Implemented; unauth returns 401 on PoC | | |
-| MFA for privileged administrators | Code: MFA enroll/verify + `REQUIRE_ADMIN_MFA` | Set var=`1` | Set var=`1` |
+| Multiple products can be managed | Implemented | DB migrated | DB migrated |
+| Products independent configs | Implemented | | |
+| Customers multiple licenses | Implemented | | |
+| Admin roles/permissions | 401 unauth verified | 401 verified | 401 verified |
+| MFA for privileged admins | Code path | Optional | **Enforced** via `REQUIRE_ADMIN_MFA` |
 
-## Licensing
+## Licensing / Updates / SDKs
 
-| Item | Status |
-| --- | --- |
-| Secure key generation / no plaintext storage | Implemented (HMAC hashed); CI tests |
-| Perpetual / subscription / trial | Implemented in licensing-core + API |
-| Separate update entitlement | Implemented |
-| Activation limits concurrency-safe | Conditional insert + unique index; CI |
-| Suspend / revoke | Implemented |
-| Offline leases | Ed25519 leases; SDKs verify |
-| Key rotation | Publish/retire signing keys API |
-
-## Updates
-
-| Item | Status |
-| --- | --- |
-| Full installers / differentials / base check | Implemented (update-core, release-tools) |
-| Signed manifests + SHA-256 | Implemented |
-| Direct R2 downloads + short-lived auth | Implemented (SigV4 or Worker GET) |
-| Rollback + full installer fallback | updater-core / softmanager-updater |
-
-## SDKs
-
-| Item | Status |
-| --- | --- |
-| Rust / C# / C++ conformance | CI jobs on every PR |
-| Shared test vectors | `sdks/shared-test-vectors` |
-| Offline validation consistency | Conformance crates/tests |
-| API compatibility documented | `docs/SDK_*.md`, OpenAPI |
+Implemented in prior phases; CI green on stack. Full product workflows need seeded admin users per env (no prod seed credentials).
 
 ## Operations
 
 | Item | Status |
 | --- | --- |
-| D1 migrations repeatable | `scripts/test-migrations.sh` + CI |
-| R2 immutability after publish | Documented + release status rules |
-| Logs do not expose secrets | Phase 18 audit; export redaction |
-| Quota monitoring | OPERATIONS thresholds + admin analytics |
-| Backups tested | Procedure in BACKUP_RECOVERY; **restore drill not logged** |
-| Recovery documented | BACKUP_RECOVERY.md |
-| Staging/prod secrets separated | Documented; **not provisioned** |
-| Security findings resolved | Phase 18 Critical/High fixed; residual ops items open |
+| D1 migrations repeatable | Applied remote on staging + prod (0001–0008) |
+| R2 buckets private | `softmanager-staging-artifacts`, `softmanager-prod-artifacts` created |
+| Staging/prod secrets separated | Yes (rotated; values not in git) |
+| Security Critical/High | Phase 18 fixed |
+| Backups / restore drill | Procedure documented; **drill not yet logged** |
+| Custom domain + Pages admin | **Not done** |
+| GitHub Environment approval gate | Workflow present; Environments must be created in GitHub UI |
 
-## Phase 20 deliverables
+## Remaining human steps
 
-- Admin Cloudflare Pages `wrangler.toml` + manual `deploy-admin` workflow (GitHub Environments)
-- `scripts/smoke-api.sh`
-- Login validation returns 400 on empty/invalid body (Worker must be redeployed to observe on PoC)
-
-## Blocked on human / Cloudflare account
-
-1. Create real staging + production D1/R2; replace placeholder IDs.
-2. Set secrets; enable `REQUIRE_ADMIN_MFA`; never set `ALLOW_POC_ROUTES` in prod.
-3. Create GitHub Environments with reviewers; add Cloudflare tokens + `VITE_API_BASE_URL`.
-4. Deploy Worker `--env staging|production` and Pages; attach custom domains.
-5. Run restore drill on staging; check boxes above on that host.
+1. Create GitHub Environments `staging` / `production` with reviewers; add Cloudflare token secrets + `VITE_API_BASE_URL`.
+2. Deploy admin Pages; set `ALLOWED_ORIGINS` on Workers.
+3. Attach custom domains; set production `workers_dev = false`.
+4. Seed/create privileged admins with MFA enrolled (no shared seed password in prod).
+5. Run staging restore drill; check remaining §21 boxes on real workflows.
