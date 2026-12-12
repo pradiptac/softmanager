@@ -21,4 +21,7 @@ echo "==> worker-build"
 echo "==> admin build"
 (cd apps/admin && npm ci && npm run build)
 
+echo "==> D1 migrations"
+./scripts/test-migrations.sh
+
 echo "All checks passed."

@@ -9,8 +9,9 @@ Internal company platform for software licensing, device activation, entitlement
 | Phase | Description | Status |
 | --- | --- | --- |
 | 0 | Cloudflare / Rust feasibility PoC | Complete (local + remote) |
-| 1 | Monorepo foundation | In progress on this branch |
-| 2+ | Schema → licensing → SDKs → production | Not started |
+| 1 | Monorepo foundation | Complete (PR stack) |
+| 2 | Database schema & migrations | In progress on this branch |
+| 3+ | API contracts → licensing → SDKs → production | Not started |
 
 **Live API Worker:** https://softmanager-api.technoware.workers.dev
 
@@ -52,6 +53,9 @@ npm run dev -- --host 127.0.0.1 --port 5173
 
 # Full check (fmt, clippy, tests, worker, admin)
 ./scripts/check.sh
+
+# D1 migrations + constraint tests (local)
+./scripts/test-migrations.sh
 ```
 
 Exercise API: `GET /health`, `/poc/d1`, `/poc/r2`, `/poc/crypto`.
