@@ -40,7 +40,7 @@ async fn fetch(req: Request, env: Env, _ctx: Context) -> Result<Response> {
             Response::from_json(&HealthResponse {
                 status: "ok".into(),
                 service: "softmanager-api".into(),
-                phase: "1".into(),
+                phase: "3".into(),
             })
         })
         .get_async("/poc/d1", |_req, ctx| async move {

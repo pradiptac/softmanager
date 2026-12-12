@@ -1,0 +1,8 @@
+{
+  "error": {
+    "code": "LICENSE_EXPIRED",
+    "message": "The license is not currently valid.",
+    "request_id": "request-id",
+    "retryable": false
+  }
+}

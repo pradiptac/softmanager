@@ -1,0 +1,650 @@
+openapi: 3.1.0
+info:
+  title: Softmanager API
+  version: 1.0.0
+  description: |
+    Internal licensing and update control plane.
+    Major version is embedded in the path (`/api/v1`).
+    Signed lease/manifest semantics must not change silently within v1.
+servers:
+  - url: https://softmanager-api.technoware.workers.dev
+    description: Development Worker
+  - url: http://127.0.0.1:8787
+    description: Local Wrangler
+tags:
+  - name: system
+  - name: client
+  - name: admin-auth
+  - name: admin
+paths:
+  /health:
+    get:
+      tags: [system]
+      summary: Liveness
+      operationId: getHealth
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+
+  /api/v1/licenses/activate:
+    post:
+      tags: [client]
+      summary: Activate a license on a device
+      operationId: activateLicense
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ActivateLicenseRequest"
+      responses:
+        "200":
+          description: Activated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActivateLicenseResponse"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+        "429":
+          $ref: "#/components/responses/Error"
+
+  /api/v1/licenses/validate:
+    post:
+      tags: [client]
+      summary: Validate activation and renew lease
+      operationId: validateLicense
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ValidateLicenseRequest"
+      responses:
+        "200":
+          description: Valid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidateLicenseResponse"
+        default:
+          $ref: "#/components/responses/Error"
+
+  /api/v1/licenses/deactivate:
+    post:
+      tags: [client]
+      summary: Deactivate a device (idempotent)
+      operationId: deactivateLicense
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeactivateLicenseRequest"
+      responses:
+        "200":
+          description: Deactivated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeactivateLicenseResponse"
+        default:
+          $ref: "#/components/responses/Error"
+
+  /api/v1/updates/check:
+    post:
+      tags: [client]
+      summary: Check for entitled updates
+      operationId: checkUpdates
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateCheckRequest"
+      responses:
+        "200":
+          description: Check result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UpdateCheckResponse"
+        default:
+          $ref: "#/components/responses/Error"
+
+  /api/v1/updates/download-authorize:
+    post:
+      tags: [client]
+      summary: Authorize short-lived download URL for a release file
+      operationId: authorizeDownload
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DownloadAuthorizeRequest"
+      responses:
+        "200":
+          description: Authorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DownloadAuthorizeResponse"
+        default:
+          $ref: "#/components/responses/Error"
+
+  /api/v1/client/update-result:
+    post:
+      tags: [client]
+      summary: Report update outcome telemetry
+      operationId: reportUpdateResult
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateResultRequest"
+      responses:
+        "200":
+          description: Accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UpdateResultResponse"
+        default:
+          $ref: "#/components/responses/Error"
+
+  /api/v1/admin/auth/login:
+    post:
+      tags: [admin-auth]
+      summary: Administrator login
+      operationId: adminLogin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminLoginRequest"
+      responses:
+        "200":
+          description: Login started
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminLoginResponse"
+        default:
+          $ref: "#/components/responses/Error"
+
+  /api/v1/admin/auth/logout:
+    post:
+      tags: [admin-auth]
+      summary: Logout and revoke session
+      operationId: adminLogout
+      responses:
+        "204":
+          description: Logged out
+        default:
+          $ref: "#/components/responses/Error"
+
+  /api/v1/admin/auth/mfa/verify:
+    post:
+      tags: [admin-auth]
+      summary: Verify MFA challenge
+      operationId: adminMfaVerify
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminMfaVerifyRequest"
+      responses:
+        "200":
+          description: MFA accepted
+        default:
+          $ref: "#/components/responses/Error"
+
+  /api/v1/admin/products:
+    get:
+      tags: [admin]
+      summary: List products
+      operationId: listProducts
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+      responses:
+        "200":
+          description: Product page
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductListResponse"
+        default:
+          $ref: "#/components/responses/Error"
+    post:
+      tags: [admin]
+      summary: Create product
+      operationId: createProduct
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateProductRequest"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductResponse"
+        default:
+          $ref: "#/components/responses/Error"
+
+  /api/v1/admin/customers:
+    get:
+      tags: [admin]
+      summary: List customers
+      operationId: listCustomers
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+      responses:
+        "200":
+          description: Customer page
+        default:
+          $ref: "#/components/responses/Error"
+    post:
+      tags: [admin]
+      summary: Create customer
+      operationId: createCustomer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCustomerRequest"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerResponse"
+        default:
+          $ref: "#/components/responses/Error"
+
+  /api/v1/admin/licenses:
+    get:
+      tags: [admin]
+      summary: List licenses
+      operationId: listLicenses
+      responses:
+        "200":
+          description: License page
+        default:
+          $ref: "#/components/responses/Error"
+    post:
+      tags: [admin]
+      summary: Issue license (plaintext key returned once)
+      operationId: issueLicense
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IssueLicenseRequest"
+      responses:
+        "201":
+          description: Issued
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IssueLicenseResponse"
+        default:
+          $ref: "#/components/responses/Error"
+
+  /api/v1/admin/licenses/{id}/suspend:
+    post:
+      tags: [admin]
+      summary: Suspend license
+      operationId: suspendLicense
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: Suspended
+        default:
+          $ref: "#/components/responses/Error"
+
+  /api/v1/admin/licenses/{id}/revoke:
+    post:
+      tags: [admin]
+      summary: Revoke license
+      operationId: revokeLicense
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: Revoked
+        default:
+          $ref: "#/components/responses/Error"
+
+  /api/v1/admin/licenses/{id}/renew:
+    post:
+      tags: [admin]
+      summary: Renew license / update entitlement
+      operationId: renewLicense
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: Renewed
+        default:
+          $ref: "#/components/responses/Error"
+
+components:
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    Limit:
+      name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 200
+        default: 50
+    Offset:
+      name: offset
+      in: query
+      schema:
+        type: integer
+        minimum: 0
+        default: 0
+  responses:
+    Error:
+      description: Error envelope
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiErrorBody"
+  schemas:
+    HealthResponse:
+      type: object
+      required: [status, service, phase]
+      properties:
+        status: { type: string }
+        service: { type: string }
+        phase: { type: string }
+    ApiErrorBody:
+      type: object
+      required: [error]
+      properties:
+        error:
+          $ref: "#/components/schemas/ApiErrorDetail"
+    ApiErrorDetail:
+      type: object
+      required: [code, message, retryable]
+      properties:
+        code:
+          type: string
+          examples: [LICENSE_EXPIRED, ACTIVATION_LIMIT_REACHED, UNAUTHORIZED]
+        message: { type: string }
+        request_id: { type: string }
+        retryable: { type: boolean }
+    DeviceInfo:
+      type: object
+      required: [device_id, fingerprint_hash]
+      properties:
+        device_id: { type: string }
+        fingerprint_hash: { type: string }
+        name: { type: string }
+        os: { type: string }
+        architecture: { type: string }
+    ActivateLicenseRequest:
+      type: object
+      required: [product_code, license_key, device]
+      properties:
+        product_code: { type: string }
+        license_key: { type: string }
+        device: { $ref: "#/components/schemas/DeviceInfo" }
+        application_version: { type: string }
+        sdk_version: { type: string }
+    LeaseClaims:
+      type: object
+      required:
+        [lease_id, license_id, activation_id, product_code, device_id,
+         issued_at, not_before, expires_at, features, signing_key_id]
+      properties:
+        lease_id: { type: string }
+        license_id: { type: string }
+        activation_id: { type: string }
+        product_code: { type: string }
+        device_id: { type: string }
+        issued_at: { type: string, format: date-time }
+        not_before: { type: string, format: date-time }
+        expires_at: { type: string, format: date-time }
+        features:
+          type: array
+          items: { type: string }
+        updates_until: { type: string, format: date-time }
+        allowed_channels:
+          type: array
+          items: { type: string }
+        signing_key_id: { type: string }
+    SignedLease:
+      type: object
+      required: [claims, signature, encoding]
+      properties:
+        claims: { $ref: "#/components/schemas/LeaseClaims" }
+        signature: { type: string }
+        encoding: { type: string, enum: [ed25519-hex, ed25519-base64url] }
+    ActivateLicenseResponse:
+      type: object
+      required: [activation_id, license_id, product_code, status, lease, server_time]
+      properties:
+        activation_id: { type: string }
+        license_id: { type: string }
+        product_code: { type: string }
+        status: { type: string }
+        lease: { $ref: "#/components/schemas/SignedLease" }
+        server_time: { type: string, format: date-time }
+        next_validation_after: { type: string, format: date-time }
+    ValidateLicenseRequest:
+      type: object
+      required: [activation_id]
+      properties:
+        activation_id: { type: string }
+        lease_id: { type: string }
+        application_version: { type: string }
+        sdk_version: { type: string }
+    ValidateLicenseResponse:
+      type: object
+      required: [activation_id, status, lease, server_time]
+      properties:
+        activation_id: { type: string }
+        status: { type: string }
+        lease: { $ref: "#/components/schemas/SignedLease" }
+        server_time: { type: string, format: date-time }
+        next_validation_after: { type: string, format: date-time }
+    DeactivateLicenseRequest:
+      type: object
+      required: [activation_id]
+      properties:
+        activation_id: { type: string }
+        reason: { type: string }
+    DeactivateLicenseResponse:
+      type: object
+      required: [activation_id, status, already_deactivated]
+      properties:
+        activation_id: { type: string }
+        status: { type: string }
+        already_deactivated: { type: boolean }
+    UpdateCheckRequest:
+      type: object
+      required: [product_code, activation_id, current_version, platform, architecture]
+      properties:
+        product_code: { type: string }
+        activation_id: { type: string }
+        current_version: { type: string }
+        platform: { type: string }
+        architecture: { type: string }
+        channel: { type: string, default: stable }
+        installed_artifact_hash: { type: string }
+        sdk_version: { type: string }
+    UpdateManifestRef:
+      type: object
+      required: [object_key, sha256, signature, signing_key_id]
+      properties:
+        object_key: { type: string }
+        sha256: { type: string }
+        signature: { type: string }
+        signing_key_id: { type: string }
+    UpdateCheckResponse:
+      type: object
+      required: [update_available, server_time]
+      properties:
+        update_available: { type: boolean }
+        target_version: { type: string }
+        update_type: { type: string, enum: [full, differential, none] }
+        release_id: { type: string }
+        manifest: { $ref: "#/components/schemas/UpdateManifestRef" }
+        patch_from_version: { type: string }
+        server_time: { type: string, format: date-time }
+    DownloadAuthorizeRequest:
+      type: object
+      required: [activation_id, release_file_id]
+      properties:
+        activation_id: { type: string }
+        release_file_id: { type: string }
+    DownloadAuthorizeResponse:
+      type: object
+      required: [release_file_id, download_url, expires_at, sha256]
+      properties:
+        release_file_id: { type: string }
+        download_url: { type: string, format: uri }
+        expires_at: { type: string, format: date-time }
+        sha256: { type: string }
+        file_name: { type: string }
+    UpdateResultRequest:
+      type: object
+      required: [activation_id, release_id, result]
+      properties:
+        activation_id: { type: string }
+        release_id: { type: string }
+        result: { type: string, enum: [success, failed, rolled_back] }
+        from_version: { type: string }
+        to_version: { type: string }
+        error_code: { type: string }
+    UpdateResultResponse:
+      type: object
+      required: [accepted]
+      properties:
+        accepted: { type: boolean }
+    AdminLoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string }
+    AdminLoginResponse:
+      type: object
+      required: [admin_user_id, mfa_required]
+      properties:
+        admin_user_id: { type: string }
+        mfa_required: { type: boolean }
+        session_expires_at: { type: string, format: date-time }
+    AdminMfaVerifyRequest:
+      type: object
+      required: [code]
+      properties:
+        code: { type: string }
+    CreateProductRequest:
+      type: object
+      required: [product_code, name]
+      properties:
+        product_code: { type: string }
+        name: { type: string }
+        description: { type: string }
+    ProductResponse:
+      type: object
+      required: [id, product_code, name, status, created_at, updated_at]
+      properties:
+        id: { type: string }
+        product_code: { type: string }
+        name: { type: string }
+        description: { type: string }
+        status: { type: string }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    PageMeta:
+      type: object
+      required: [limit, offset]
+      properties:
+        limit: { type: integer }
+        offset: { type: integer }
+        total: { type: integer }
+    ProductListResponse:
+      type: object
+      required: [items, page]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/ProductResponse" }
+        page: { $ref: "#/components/schemas/PageMeta" }
+    CreateCustomerRequest:
+      type: object
+      required: [customer_code, company_name]
+      properties:
+        customer_code: { type: string }
+        company_name: { type: string }
+        contact_name: { type: string }
+        email: { type: string }
+        phone: { type: string }
+        notes: { type: string }
+    CustomerResponse:
+      type: object
+      required: [id, customer_code, company_name, status, created_at, updated_at]
+      properties:
+        id: { type: string }
+        customer_code: { type: string }
+        company_name: { type: string }
+        contact_name: { type: string }
+        email: { type: string }
+        status: { type: string }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    IssueLicenseRequest:
+      type: object
+      required: [customer_id, product_id, license_type]
+      properties:
+        customer_id: { type: string }
+        product_id: { type: string }
+        license_plan_id: { type: string }
+        license_type: { type: string }
+        activation_limit: { type: integer }
+        starts_at: { type: string, format: date-time }
+        expires_at: { type: string, format: date-time }
+        update_entitlement_ends_at: { type: string, format: date-time }
+    IssueLicenseResponse:
+      type: object
+      required: [id, license_key, license_key_hint, status, issued_at]
+      properties:
+        id: { type: string }
+        license_key: { type: string }
+        license_key_hint: { type: string }
+        status: { type: string }
+        issued_at: { type: string, format: date-time }

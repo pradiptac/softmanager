@@ -6,7 +6,8 @@
 | `apps/admin` | React + TypeScript admin scaffold (Vite) |
 | `crates/crypto-core` | Ed25519 + SHA-256 + CSPRNG |
 | `crates/domain` | Shared identifiers / status vocabulary |
-| `crates/api-contracts` | Shared API envelopes (`/api/v1` grows in Phase 3) |
+| `crates/api-contracts` | Rust types + OpenAPI + JSON Schema for `/api/v1` |
+| `sdks/shared-test-vectors` | Cross-language request/response fixtures |
 | `crates/licensing-core` | Licensing engine boundary (stub until Phase 6) |
 | `crates/entitlement-core` | Entitlement evaluation boundary (stub until Phases 6–7) |
 | `crates/update-core` | Update/manifest boundary (stub until Phases 12–14) |
