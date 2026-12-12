@@ -38,11 +38,13 @@ export function HelpAdminPanelPage() {
           </li>
           <li>
             <span>Licensing</span>
-            <span className="muted">products, customers, licenses, activations</span>
+            <span className="muted">
+              products, platforms, license plans, customers, licenses, activations
+            </span>
           </li>
           <li>
             <span>Releases</span>
-            <span className="muted">uploads, releases, signing keys</span>
+            <span className="muted">uploads, channels, releases, signing keys</span>
           </li>
           <li>
             <span>
@@ -66,6 +68,12 @@ export function HelpAdminPanelPage() {
             <Link to="/products">Products</Link> — unique <code>product_code</code> + name
           </li>
           <li>
+            <Link to="/platforms">Platforms</Link> — OS / architecture matrix per product
+          </li>
+          <li>
+            <Link to="/plans">License plans</Link> — default model, seats, and duration templates
+          </li>
+          <li>
             <Link to="/customers">Customers</Link> — company records
           </li>
           <li>
@@ -73,6 +81,15 @@ export function HelpAdminPanelPage() {
           </li>
           <li>Use row actions to suspend, resume, renew, or revoke</li>
         </ol>
+      </section>
+
+      <section className="panel">
+        <h2>Administrators &amp; RBAC</h2>
+        <p>
+          Super admins manage operators under <Link to="/administrators">Administrators</Link>:
+          create accounts (one-time temporary password), assign roles, and disable access. Role
+          changes take effect on the next permission check; disabling revokes active sessions.
+        </p>
       </section>
 
       <section className="panel">
@@ -86,6 +103,9 @@ export function HelpAdminPanelPage() {
       <section className="panel">
         <h2>Ship a build</h2>
         <ol className="guide-steps">
+          <li>
+            <Link to="/channels">Channels</Link> — stable / beta / nightly per product
+          </li>
           <li>
             <Link to="/uploads">Uploads</Link> — authorize, upload, verify checksum
           </li>

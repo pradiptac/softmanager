@@ -1,6 +1,6 @@
 /** Softmanager platform release metadata shown in the admin UI. Keep in sync with /VERSION and /CHANGELOG.md. */
 
-export const PLATFORM_VERSION = '1.0.0'
+export const PLATFORM_VERSION = '1.1.0'
 export const PLATFORM_CODENAME = 'Softmanager'
 export const RELEASE_DATE = '2026-12-12'
 
@@ -12,6 +12,19 @@ export type ChangelogEntry = {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.1.0',
+    date: '2026-12-12',
+    summary:
+      'Operator admin surfaces for license plans, product platforms, release channels, and administrator RBAC.',
+    highlights: [
+      'License plans: list/create with model, seat, and duration defaults',
+      'Product platforms: OS/architecture matrix management',
+      'Release channels: create stable/beta/nightly (and custom) channels',
+      'Administrators: invite, assign roles, enable/disable (super_admin)',
+      'Session /me flags for products, releases, and admins write gates',
+    ],
+  },
   {
     version: '1.0.0',
     date: '2026-12-12',

@@ -14,21 +14,23 @@ Operator guide for the Softmanager admin console (`admin.iotware.store` / stagin
 | Group | Screens |
 | --- | --- |
 | Overview | Dashboard — health + 24h analytics tiles |
-| Licensing | Products, Customers, Licenses, Activations |
-| Releases | Uploads, Releases, Signing keys |
+| Licensing | Products, Platforms, License plans, Customers, Licenses, Activations |
+| Releases | Uploads, Channels, Releases, Signing keys |
 | Developers | SDK downloads |
 | Operations | Audit trail / export |
 | Help | Integration guide, Panel guide, Version & changelog |
-| Account | Password & MFA |
+| Account | Password & MFA, Administrators (super_admin) |
 
 ## Daily workflows
 
 ### Onboard a product line
 
 1. **Products** → create with unique `product_code` and name.
-2. **Customers** → create company records.
-3. **Licenses** → issue for customer + product + type. Copy the key immediately.
-4. Suspend / resume / renew / revoke from the license row actions as needed.
+2. **Platforms** → declare supported OS / architecture pairs.
+3. **License plans** → templates for model, seats, and duration defaults.
+4. **Customers** → create company records.
+5. **Licenses** → issue for customer + product + type. Copy the key immediately.
+6. Suspend / resume / renew / revoke from the license row actions as needed.
 
 ### Manage devices
 
@@ -37,10 +39,16 @@ Operator guide for the Softmanager admin console (`admin.iotware.store` / stagin
 
 ### Ship a build
 
-1. **Uploads** → authorize + upload + verify checksum for the product.
-2. **Releases** → create draft → attach verified upload id → validate (signs manifest) → publish.
-3. Disable a release to stop serving it.
-4. **Signing keys** → publish the active lease public key when rotating Worker secrets.
+1. **Channels** → ensure stable/beta (or custom) channels exist for the product.
+2. **Uploads** → authorize + upload + verify checksum for the product.
+3. **Releases** → create draft → attach verified upload id → validate (signs manifest) → publish.
+4. Disable a release to stop serving it.
+5. **Signing keys** → publish the active lease public key when rotating Worker secrets.
+
+### Manage administrators
+
+1. **Administrators** (requires `admins.write`) → create with email + role; copy the temporary password once.
+2. Assign a single primary role per user; disable to revoke sessions immediately.
 
 ### Investigate issues
 

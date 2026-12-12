@@ -3,6 +3,18 @@
 All notable Softmanager platform releases are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.1.0] — 2026-12-12
+
+Operator admin surfaces for catalog templates and RBAC.
+
+### Added
+
+- License plans API + admin table (`/plans`) with license model and default limits
+- Product platforms API + admin table (`/platforms`) for OS/architecture matrix
+- Release channel create API + admin table (`/channels`)
+- Administrators API + admin table (`/administrators`): create, role assign, enable/disable
+- `/api/v1/admin/auth/me` write capability flags for products, releases, and admins
+
 ## [1.0.0] — 2026-12-12
 
 First production-capable control-plane release for licensing, activations, leases, and update delivery on Cloudflare Workers + D1 + R2.

@@ -3,9 +3,56 @@ export type Me = {
   admin_user_id: string
   roles: string[]
   can_write_licenses: boolean
+  can_write_products?: boolean
+  can_write_releases?: boolean
+  can_write_admins?: boolean
   mfa_enabled?: boolean
 }
 export type Product = { id: string; product_code: string; name: string; status: string }
+export type LicensePlan = {
+  id: string
+  product_id: string
+  name: string
+  license_model: string
+  default_activation_limit?: number | null
+  default_user_limit?: number | null
+  default_duration_days?: number | null
+  status: string
+  created_at?: string
+  updated_at?: string
+}
+export type ProductPlatform = {
+  id: string
+  product_id: string
+  os: string
+  architecture: string
+  installer_type?: string | null
+  is_supported: number
+  created_at?: string
+}
+export type ReleaseChannel = {
+  id: string
+  product_id: string
+  channel_code: string
+  name: string
+  status: string
+  created_at?: string
+}
+export type AdminUser = {
+  id: string
+  email: string
+  status: string
+  mfa_enabled: boolean
+  roles: string[]
+  created_at: string
+  updated_at: string
+}
+export type AdminRole = {
+  id: string
+  role_code: string
+  name: string
+  description?: string | null
+}
 export type Customer = {
   id: string
   customer_code: string

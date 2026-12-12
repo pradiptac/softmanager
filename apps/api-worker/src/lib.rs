@@ -9,6 +9,7 @@ mod admin_analytics;
 mod admin_auth;
 mod admin_catalog;
 mod admin_licenses;
+mod admin_ops;
 mod admin_releases;
 mod admin_signing_keys;
 mod admin_system;
@@ -72,7 +73,7 @@ async fn fetch(req: Request, env: Env, _ctx: Context) -> Result<Response> {
             Response::from_json(&HealthResponse {
                 status: "ok".into(),
                 service: "softmanager-api".into(),
-                phase: "24".into(),
+                phase: "25".into(),
                 version: Some("1.0.0".into()),
             })
         })
@@ -96,6 +97,10 @@ async fn fetch(req: Request, env: Env, _ctx: Context) -> Result<Response> {
         .get_async("/api/v1/admin/auth/me", admin_auth::me)
         .get_async("/api/v1/admin/products", admin_catalog::list_products)
         .post_async("/api/v1/admin/products", admin_catalog::create_product)
+        .get_async("/api/v1/admin/platforms", admin_ops::list_platforms)
+        .post_async("/api/v1/admin/platforms", admin_ops::create_platform)
+        .get_async("/api/v1/admin/license-plans", admin_ops::list_plans)
+        .post_async("/api/v1/admin/license-plans", admin_ops::create_plan)
         .get_async("/api/v1/admin/customers", admin_catalog::list_customers)
         .post_async("/api/v1/admin/customers", admin_catalog::create_customer)
         .get_async("/api/v1/admin/licenses", admin_licenses::list_licenses)
@@ -179,6 +184,15 @@ async fn fetch(req: Request, env: Env, _ctx: Context) -> Result<Response> {
             admin_uploads::complete_upload,
         )
         .get_async("/api/v1/admin/channels", admin_releases::list_channels)
+        .post_async("/api/v1/admin/channels", admin_ops::create_channel)
+        .get_async("/api/v1/admin/admins", admin_ops::list_admins)
+        .post_async("/api/v1/admin/admins", admin_ops::create_admin)
+        .get_async("/api/v1/admin/roles", admin_ops::list_roles)
+        .post_async(
+            "/api/v1/admin/admins/:id/status",
+            admin_ops::set_admin_status,
+        )
+        .post_async("/api/v1/admin/admins/:id/role", admin_ops::set_admin_role)
         .get_async("/api/v1/admin/releases", admin_releases::list_releases)
         .post_async("/api/v1/admin/releases", admin_releases::create_release)
         .post_async(

@@ -53,6 +53,8 @@ export const NAV_GROUPS: NavGroup[] = [
     defaultOpen: true,
     items: [
       { to: '/products', label: 'Products', icon: IconBox },
+      { to: '/platforms', label: 'Platforms', icon: IconDevice },
+      { to: '/plans', label: 'License plans', icon: IconList },
       { to: '/customers', label: 'Customers', icon: IconUsers },
       { to: '/licenses', label: 'Licenses', icon: IconKey },
       { to: '/activations', label: 'Activations', icon: IconDevice },
@@ -65,6 +67,7 @@ export const NAV_GROUPS: NavGroup[] = [
     defaultOpen: true,
     items: [
       { to: '/uploads', label: 'Uploads', icon: IconUpload },
+      { to: '/channels', label: 'Channels', icon: IconTable },
       { to: '/releases', label: 'Releases', icon: IconRelease },
       { to: '/signing-keys', label: 'Signing keys', icon: IconShield },
     ],
@@ -102,7 +105,10 @@ export const NAV_GROUPS: NavGroup[] = [
     id: 'account',
     label: 'Account',
     icon: IconUser,
-    items: [{ to: '/account', label: 'Password & MFA', icon: IconUser }],
+    items: [
+      { to: '/account', label: 'Password & MFA', icon: IconUser },
+      { to: '/administrators', label: 'Administrators', icon: IconShield },
+    ],
   },
 ]
 
