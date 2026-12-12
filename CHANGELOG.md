@@ -9,7 +9,7 @@ First production-capable control-plane release for licensing, activations, lease
 
 ### Added
 
-- Cartapel-style admin shell with grouped sidebar navigation and analytics dashboard
+- Cartapel-style admin shell with filterable sidebar, icons, foldable groups, rail collapse, and analytics dashboard
 - Administrator password change, forgot-password, and token reset flows
 - SDK download page with ZIP archives for Rust, Go, C#, C++, and shared test vectors
 - Help section: Advanced Software Integration Guide and Advanced Panel User Guide

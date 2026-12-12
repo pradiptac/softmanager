@@ -1,45 +1,202 @@
-import { useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../auth'
-import { NAV_GROUPS, titleForPath } from '../nav'
+import { IconCollapse, IconExpand, IconSearch } from '../icons'
+import {
+  filterNav,
+  groupContainsPath,
+  initialsFromId,
+  NAV_GROUPS,
+  titleForPath,
+  type NavGroup,
+  type NavItem,
+} from '../nav'
 import { PLATFORM_VERSION } from '../releaseInfo'
+
+const SIDEBAR_KEY = 'softmanager.sidebar.collapsed'
+const GROUPS_KEY = 'softmanager.sidebar.expanded'
+
+function loadExpanded(): Record<string, boolean> {
+  try {
+    const raw = localStorage.getItem(GROUPS_KEY)
+    if (raw) return JSON.parse(raw) as Record<string, boolean>
+  } catch {
+    /* ignore */
+  }
+  const defaults: Record<string, boolean> = {}
+  for (const g of NAV_GROUPS) defaults[g.id] = !!g.defaultOpen
+  return defaults
+}
 
 export function Shell() {
   const { me, logout } = useAuth()
   const location = useLocation()
-  const [open, setOpen] = useState(false)
+  const [mobileOpen, setMobileOpen] = useState(false)
+  const [filter, setFilter] = useState('')
+  const [rail, setRail] = useState(() => localStorage.getItem(SIDEBAR_KEY) === '1')
+  const [expanded, setExpanded] = useState<Record<string, boolean>>(loadExpanded)
+
+  useEffect(() => {
+    localStorage.setItem(SIDEBAR_KEY, rail ? '1' : '0')
+  }, [rail])
+
+  useEffect(() => {
+    localStorage.setItem(GROUPS_KEY, JSON.stringify(expanded))
+  }, [expanded])
+
+  const { top, groups, bottom } = useMemo(() => filterNav(filter), [filter])
+  const filtering = filter.trim().length > 0
+  const empty = !top.length && !groups.length && !bottom.length
+
+  function toggleGroup(id: string) {
+    setExpanded((prev) => ({ ...prev, [id]: !prev[id] }))
+  }
+
+  function isOpen(group: NavGroup) {
+    if (filtering) return true
+    if (groupContainsPath(group, location.pathname)) return true
+    return !!expanded[group.id]
+  }
+
+  const userLabel = me?.admin_user_id ?? 'admin'
+  const initials = initialsFromId(userLabel)
+
+  function renderLink(item: NavItem, opts?: { child?: boolean }) {
+    const ItemIcon = item.icon
+    return (
+      <NavLink
+        key={item.to}
+        to={item.to}
+        end={item.to === '/'}
+        title={item.label}
+        className={({ isActive }) =>
+          [
+            'nav-link',
+            opts?.child ? 'child' : '',
+            rail ? 'rail-link' : '',
+            isActive ? 'active' : '',
+          ]
+            .filter(Boolean)
+            .join(' ')
+        }
+        onClick={() => setMobileOpen(false)}
+      >
+        <ItemIcon size={15} className="nav-ico" />
+        {!rail && <span className="nav-label">{item.label}</span>}
+      </NavLink>
+    )
+  }
+
+  const sidebar = (
+    <aside className={`sidebar${mobileOpen ? ' open' : ''}${rail ? ' rail' : ''}`} aria-label="Primary">
+      <div className="sidebar-brand">
+        {rail ? (
+          <strong className="brand-mark" title="Softmanager">
+            S
+          </strong>
+        ) : (
+          <div className="brand-block">
+            <div className="brand-row">
+              <strong>Softmanager</strong>
+              <span className="version-pill">v{PLATFORM_VERSION}</span>
+            </div>
+            <div className="brand-sub">admin</div>
+          </div>
+        )}
+      </div>
+
+      {!rail && (
+        <div className="nav-filter-wrap">
+          <IconSearch size={14} className="nav-filter-icon" />
+          <input
+            className="nav-filter"
+            name="nav-filter"
+            placeholder="Filter..."
+            value={filter}
+            onChange={(e) => setFilter(e.target.value)}
+            aria-label="Filter navigation"
+          />
+        </div>
+      )}
+
+      <nav className="sidebar-nav">
+        {top.length > 0 && <div className="nav-block">{top.map((item) => renderLink(item))}</div>}
+
+        {groups.map((group) => {
+          const open = isOpen(group)
+          const GroupIcon = group.icon
+          return (
+            <div key={group.id} className="nav-block">
+              <button
+                type="button"
+                className={`nav-group-toggle${rail ? ' rail-link' : ''}`}
+                onClick={() => {
+                  if (!rail) toggleGroup(group.id)
+                }}
+                title={group.label}
+                aria-expanded={open}
+              >
+                {!rail && <IconChevronMini open={open} />}
+                {GroupIcon ? <GroupIcon size={15} className="nav-ico" /> : null}
+                {!rail && <span className="nav-label">{group.label}</span>}
+              </button>
+              {open && !rail && (
+                <div className="nav-children">{group.items.map((item) => renderLink(item, { child: true }))}</div>
+              )}
+              {rail && group.items.map((item) => renderLink(item))}
+            </div>
+          )
+        })}
+
+        {bottom.length > 0 && (
+          <div className="nav-block nav-bottom-block">
+            {bottom.map((item) => renderLink(item))}
+          </div>
+        )}
+
+        {empty && !rail && <p className="nav-empty">No matches</p>}
+      </nav>
+
+      <div className="sidebar-foot">
+        <button
+          type="button"
+          className="sidebar-fold"
+          onClick={() => setRail((c) => !c)}
+          title={rail ? 'Expand sidebar' : 'Collapse sidebar'}
+          aria-label={rail ? 'Expand sidebar' : 'Collapse sidebar'}
+        >
+          {rail ? <IconExpand size={15} /> : <IconCollapse size={15} />}
+        </button>
+        <div className={`sidebar-user${rail ? ' rail-user' : ''}`} title={userLabel}>
+          <span className="avatar">{initials}</span>
+          {!rail && (
+            <>
+              <div className="user-meta">
+                <div className="user-id">{userLabel}</div>
+                <div className="user-role">{me?.can_write_licenses ? 'write' : 'read'}</div>
+              </div>
+              <button type="button" className="secondary user-signout" onClick={() => void logout()}>
+                Sign out
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+    </aside>
+  )
 
   return (
-    <div className="app-shell">
-      <aside className={`sidebar${open ? ' open' : ''}`}>
-        <div className="sidebar-brand">
-          <div>
-            <strong>Softmanager</strong>
-            <span className="version-pill">v{PLATFORM_VERSION}</span>
-          </div>
-          <span>admin</span>
-        </div>
-        {NAV_GROUPS.map((group) => (
-          <div key={group.label} className="nav-group">
-            <div className="nav-group-label">{group.label}</div>
-            {group.items.map((item) => (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                end={item.to === '/'}
-                className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}
-                onClick={() => setOpen(false)}
-              >
-                {item.label}
-              </NavLink>
-            ))}
-          </div>
-        ))}
-      </aside>
+    <div className={`app-shell${rail ? ' rail-mode' : ''}`}>
+      {mobileOpen && <div className="sidebar-backdrop" onClick={() => setMobileOpen(false)} />}
+      {sidebar}
       <div className="main">
         <header className="topbar">
           <div>
-            <button type="button" className="secondary mobile-toggle" onClick={() => setOpen((v) => !v)}>
+            <button
+              type="button"
+              className="secondary mobile-toggle"
+              onClick={() => setMobileOpen((v) => !v)}
+            >
               Menu
             </button>
             <h1>{titleForPath(location.pathname)}</h1>
@@ -47,10 +204,6 @@ export function Shell() {
           <div className="meta">
             {me?.admin_user_id}
             {me?.can_write_licenses ? ' · write' : ' · read'}
-            {' · '}
-            <button type="button" className="secondary" onClick={() => void logout()}>
-              Sign out
-            </button>
           </div>
         </header>
         <div className="content">
@@ -58,5 +211,23 @@ export function Shell() {
         </div>
       </div>
     </div>
+  )
+}
+
+function IconChevronMini({ open }: { open: boolean }) {
+  return (
+    <svg
+      width="12"
+      height="12"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      className="nav-chevron"
+      style={{ transform: open ? 'rotate(90deg)' : 'rotate(0deg)' }}
+      aria-hidden
+    >
+      <path d="m9 18 6-6-6-6" />
+    </svg>
   )
 }

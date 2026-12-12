@@ -18,7 +18,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     summary:
       'First production-capable control plane for licensing, activations, leases, and update delivery.',
     highlights: [
-      'Cartapel-style admin dashboard and sidebar',
+      'Cartapel-style sidebar: filter, icons, foldable groups, rail collapse',
       'Password change and forgot/reset flows',
       'SDK ZIP downloads (Rust, Go, C#, C++)',
       'Help guides for integration and admin panel use',
