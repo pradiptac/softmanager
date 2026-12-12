@@ -13,7 +13,8 @@
 | `crates/sdk-conformance` | Shared vector conformance tests |
 | `crates/licensing-core` | Portable licensing engine: keys, status, activation seats, lease sign/verify |
 | `crates/entitlement-core` | Usage vs update entitlement evaluation |
-| `crates/update-core` | Uploads, release lifecycle, signed manifests, update eligibility (Phases 10–12) |
+| `crates/update-core` | Uploads, releases, manifests, eligibility, `sm-delta-v1` (Phases 10–13) |
+| `tools/release-tools` | Trusted offline patch generation (`softmanager-release`) |
 | `database/migrations` | D1 SQL migrations (`0001` PoC, `0002` core schema) |
 | `database/seeds/dev_seed.sql` | Fake development seed data only |
 | `scripts/test-migrations.sh` | Clean local migrate + FK/unique constraint checks |

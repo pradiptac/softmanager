@@ -11,6 +11,7 @@ members = [
     "crates/rust-sdk",
     "crates/sdk-conformance",
     "crates/update-core",
+    "tools/release-tools",
 ]
 
 [workspace.package]

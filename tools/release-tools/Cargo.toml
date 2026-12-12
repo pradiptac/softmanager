@@ -1,0 +1,17 @@
+[package]
+name = "release-tools"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Trusted offline tooling for Softmanager release engineering (patches, never in Workers)"
+
+[[bin]]
+name = "softmanager-release"
+path = "src/main.rs"
+
+[dependencies]
+crypto-core = { path = "../../crates/crypto-core" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+update-core = { path = "../../crates/update-core" }

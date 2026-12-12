@@ -1,6 +1,7 @@
 //! Update / release / artifact upload logic (binding-free).
 
 mod delivery;
+mod delta;
 mod manifest_sign;
 mod release;
 mod upload;
@@ -9,6 +10,10 @@ pub use delivery::{
     assert_download_allowed, assert_not_arbitrary_key, channel_allowed, compare_versions,
     in_rollout, rollout_bucket, select_release, CandidateRelease, DeliveryError, EligibilityInput,
     DEFAULT_DOWNLOAD_TTL_SECS, MAX_DOWNLOAD_PROXY_BYTES,
+};
+pub use delta::{
+    apply_patch, can_use_delta, generate_patch, DeltaError, PatchMeta, PATCH_FORMAT,
+    PATCH_FORMAT_VERSION,
 };
 pub use manifest_sign::{sign_manifest, verify_manifest, ManifestError};
 pub use release::{
