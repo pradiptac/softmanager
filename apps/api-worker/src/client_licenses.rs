@@ -3,8 +3,7 @@
 
 use api_contracts::{
     ActivateLicenseRequest, ActivateLicenseResponse, DeactivateLicenseRequest,
-    DeactivateLicenseResponse, LeaseClaims, SignedLease, ValidateLicenseRequest,
-    ValidateLicenseResponse,
+    DeactivateLicenseResponse, ValidateLicenseRequest, ValidateLicenseResponse,
 };
 use auth_core::new_session_token;
 use licensing_core::{
@@ -13,6 +12,8 @@ use licensing_core::{
 };
 use serde::Deserialize;
 use worker::*;
+
+use crate::lease_signing::{ensure_public_key_registered, load_signer, mint_lease};
 
 const DEFAULT_DEV_PEPPER: &str = "softmanager-dev-pepper-change-me";
 const ATTEMPT_WINDOW_MS: i64 = 15 * 60 * 1000;
@@ -139,34 +140,6 @@ async fn record_event(
         .await?;
     }
     Ok(())
-}
-
-fn placeholder_lease(
-    license_id: &str,
-    activation_id: &str,
-    product_code: &str,
-    device_id: &str,
-) -> SignedLease {
-    let now = now_iso();
-    let exp = format!("{}", now_ms() + LEASE_TTL_MS);
-    SignedLease {
-        claims: LeaseClaims {
-            lease_id: new_id(),
-            license_id: license_id.into(),
-            activation_id: activation_id.into(),
-            product_code: product_code.into(),
-            device_id: device_id.into(),
-            issued_at: now.clone(),
-            not_before: now,
-            expires_at: exp,
-            features: vec![],
-            updates_until: None,
-            allowed_channels: vec!["stable".into()],
-            signing_key_id: "pending-phase8".into(),
-        },
-        signature: String::new(),
-        encoding: "unsigned-pending-phase8".into(),
-    }
 }
 
 #[derive(Deserialize)]
@@ -442,7 +415,19 @@ pub async fn activate(mut req: Request, ctx: RouteContext<()>) -> Result<Respons
     )
     .await;
 
-    let lease = placeholder_lease(&lic.id, &activation_id, &lic.product_code, device_id);
+    let signer = load_signer(&ctx.env)?;
+    let _ = ensure_public_key_registered(&db, &signer).await;
+    let exp = format!("{}", now_ms() + LEASE_TTL_MS);
+    let lease = mint_lease(
+        &signer,
+        &lic.id,
+        &activation_id,
+        &lic.product_code,
+        device_id,
+        &now_s,
+        &exp,
+        None,
+    )?;
     Response::from_json(&ActivateLicenseResponse {
         activation_id,
         license_id: lic.id,
@@ -559,7 +544,19 @@ pub async fn validate(mut req: Request, ctx: RouteContext<()>) -> Result<Respons
     )
     .await;
 
-    let lease = placeholder_lease(&row.license_id, &row.id, &row.product_code, &row.device_id);
+    let signer = load_signer(&ctx.env)?;
+    let _ = ensure_public_key_registered(&db, &signer).await;
+    let exp = format!("{}", now_ms() + LEASE_TTL_MS);
+    let lease = mint_lease(
+        &signer,
+        &row.license_id,
+        &row.id,
+        &row.product_code,
+        &row.device_id,
+        &now_s,
+        &exp,
+        None,
+    )?;
     Response::from_json(&ValidateLicenseResponse {
         activation_id: row.id,
         status: "active".into(),

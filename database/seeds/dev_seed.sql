@@ -114,7 +114,8 @@ VALUES (
   'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1',
   'lease-signing-dev-1',
   'Ed25519',
-  '0000000000000000000000000000000000000000000000000000000000000000',
+  -- Public key for LEASE_SIGNING_SEED=01..01 (dev only).
+  '8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c',
   'active',
   '2026-01-01T00:00:00.000Z',
   '2026-01-01T00:00:00.000Z'

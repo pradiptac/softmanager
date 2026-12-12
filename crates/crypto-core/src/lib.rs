@@ -3,6 +3,10 @@
 //! Phase 0 proves Ed25519 sign/verify and SHA-256 hashing compile and run on
 //! both native hosts and `wasm32-unknown-unknown` (Cloudflare Workers).
 
+mod canonical;
+
+pub use canonical::{canonical_json, canonical_json_bytes};
+
 use ed25519_dalek::{Signature, Signer, SigningKey, Verifier, VerifyingKey};
 use rand_core::OsRng;
 use sha2::{Digest, Sha256};

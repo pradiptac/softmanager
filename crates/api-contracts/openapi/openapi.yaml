@@ -426,9 +426,13 @@ components:
     LeaseClaims:
       type: object
       required:
-        [lease_id, license_id, activation_id, product_code, device_id,
-         issued_at, not_before, expires_at, features, signing_key_id]
+        [schema_version, issuer, audience, lease_id, license_id, activation_id,
+         product_code, device_id, issued_at, not_before, expires_at, features,
+         signing_key_id]
       properties:
+        schema_version: { type: string, example: "1" }
+        issuer: { type: string, example: softmanager }
+        audience: { type: string, description: Product code audience }
         lease_id: { type: string }
         license_id: { type: string }
         activation_id: { type: string }
@@ -453,7 +457,7 @@ components:
         signature: { type: string }
         encoding:
           type: string
-          enum: [ed25519-hex, ed25519-base64url, unsigned-pending-phase8]
+          enum: [ed25519-hex, ed25519-base64url]
     ActivateLicenseResponse:
       type: object
       required: [activation_id, license_id, product_code, status, lease, server_time]
