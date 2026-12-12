@@ -20,6 +20,16 @@ type License = {
   status: string
   activation_limit?: number
 }
+type Activation = {
+  id: string
+  license_id: string
+  device_id: string
+  device_name?: string
+  os?: string
+  status: string
+  activated_at: string
+  last_validated_at?: string
+}
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? 'http://127.0.0.1:8787'
 
@@ -32,6 +42,7 @@ export default function App() {
   const [products, setProducts] = useState<Product[]>([])
   const [customers, setCustomers] = useState<Customer[]>([])
   const [licenses, setLicenses] = useState<License[]>([])
+  const [activations, setActivations] = useState<Activation[]>([])
   const [productCode, setProductCode] = useState('')
   const [productName, setProductName] = useState('')
   const [customerCode, setCustomerCode] = useState('')
@@ -40,6 +51,7 @@ export default function App() {
   const [issueCustomerId, setIssueCustomerId] = useState('')
   const [issueType, setIssueType] = useState('lifetime_usage_expiring_updates')
   const [issuedKey, setIssuedKey] = useState<string | null>(null)
+  const [filterLicenseId, setFilterLicenseId] = useState('')
   const [message, setMessage] = useState<string | null>(null)
 
   async function refreshHealth() {
@@ -59,6 +71,14 @@ export default function App() {
     else setMe(null)
   }
 
+  async function loadActivations(licenseId?: string) {
+    const q = licenseId ? `?license_id=${encodeURIComponent(licenseId)}` : ''
+    const res = await fetch(`${API_BASE}/api/v1/admin/activations${q}`, {
+      credentials: 'include',
+    })
+    if (res.ok) setActivations((await res.json()).items ?? [])
+  }
+
   async function loadCatalog() {
     const [p, c, l] = await Promise.all([
       fetch(`${API_BASE}/api/v1/admin/products`, { credentials: 'include' }),
@@ -68,6 +88,7 @@ export default function App() {
     if (p.ok) setProducts((await p.json()).items ?? [])
     if (c.ok) setCustomers((await c.json()).items ?? [])
     if (l.ok) setLicenses((await l.json()).items ?? [])
+    await loadActivations(filterLicenseId || undefined)
   }
 
   useEffect(() => {
@@ -169,6 +190,20 @@ export default function App() {
     setIssuedKey(data.license_key)
     setMessage('License issued — copy the key now; it will not be shown again.')
     await loadCatalog()
+  }
+
+  async function deactivateActivation(id: string) {
+    setMessage(null)
+    const res = await fetch(
+      `${API_BASE}/api/v1/admin/activations/${id}/deactivate`,
+      { method: 'POST', credentials: 'include' },
+    )
+    if (!res.ok) {
+      setMessage(`Deactivate failed (${res.status})`)
+      return
+    }
+    setMessage('Activation deactivated')
+    await loadActivations(filterLicenseId || undefined)
   }
 
   async function licenseAction(id: string, action: string) {
@@ -384,6 +419,53 @@ export default function App() {
                 ))}
                 {licenses.length === 0 && (
                   <li className="muted">No licenses yet</li>
+                )}
+              </ul>
+            </section>
+
+            <section className="panel">
+              <h2>Activations</h2>
+              <div className="stack">
+                <select
+                  value={filterLicenseId}
+                  onChange={(e) => {
+                    const v = e.target.value
+                    setFilterLicenseId(v)
+                    void loadActivations(v || undefined)
+                  }}
+                >
+                  <option value="">All licenses</option>
+                  {licenses.map((l) => (
+                    <option key={l.id} value={l.id}>
+                      {l.license_key_hint} ({l.status})
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <ul className="list">
+                {activations.map((a) => (
+                  <li key={a.id}>
+                    <div>
+                      <strong>{a.device_id}</strong>{' '}
+                      <span className="muted">
+                        {a.device_name || a.os || 'device'} · {a.status}
+                      </span>
+                    </div>
+                    <div className="actions">
+                      {a.status === 'active' && (
+                        <button
+                          type="button"
+                          onClick={() => void deactivateActivation(a.id)}
+                          disabled={!me.can_write_licenses}
+                        >
+                          Deactivate
+                        </button>
+                      )}
+                    </div>
+                  </li>
+                ))}
+                {activations.length === 0 && (
+                  <li className="muted">No activations yet</li>
                 )}
               </ul>
             </section>

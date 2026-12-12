@@ -4,9 +4,11 @@
 //! Phase 4: admin auth (login/logout/MFA/me).
 //! Business logic stays in `crates/*`; handlers only adapt HTTP ↔ domain.
 
+mod admin_activations;
 mod admin_auth;
 mod admin_catalog;
 mod admin_licenses;
+mod client_licenses;
 
 use api_contracts::HealthResponse;
 use crypto_core::{sha256_hex, verify, KeyPair};
@@ -45,7 +47,7 @@ async fn fetch(req: Request, env: Env, _ctx: Context) -> Result<Response> {
             Response::from_json(&HealthResponse {
                 status: "ok".into(),
                 service: "softmanager-api".into(),
-                phase: "6".into(),
+                phase: "7".into(),
             })
         })
         .post_async("/api/v1/admin/auth/login", admin_auth::login)
@@ -75,6 +77,17 @@ async fn fetch(req: Request, env: Env, _ctx: Context) -> Result<Response> {
             "/api/v1/admin/licenses/:id/renew",
             admin_licenses::renew_license,
         )
+        .get_async(
+            "/api/v1/admin/activations",
+            admin_activations::list_activations,
+        )
+        .post_async(
+            "/api/v1/admin/activations/:id/deactivate",
+            admin_activations::admin_deactivate,
+        )
+        .post_async("/api/v1/licenses/activate", client_licenses::activate)
+        .post_async("/api/v1/licenses/validate", client_licenses::validate)
+        .post_async("/api/v1/licenses/deactivate", client_licenses::deactivate)
         .get_async("/poc/d1", |_req, ctx| async move {
             let db = ctx.env.d1("DB")?;
             let now = format!("{}", Date::now().as_millis());

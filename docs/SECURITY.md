@@ -34,6 +34,8 @@ Dev seed user: `admin@example.test` / `ChangeMe-Dev-Only!` (local/dev only).
 
 Do not log API tokens, session cookies, MFA secrets, license plaintext, or signing material.
 
+Activation (Phase 7): failed attempts are rate-limited by device fingerprint hash; invalid keys return a uniform `LICENSE_INVALID` without revealing key existence. Seat allocation uses conditional D1 inserts plus overflow rollback.
+
 ## Current PoC surface
 
 `/poc/*` routes exist for Phase 0 feasibility only and will be removed or gated before production acceptance.
