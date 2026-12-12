@@ -23,6 +23,7 @@ Foreign keys: migrations emit `PRAGMA foreign_keys = ON`. Application connection
 | `0002_core_schema.sql` | Full Phase 2 domain schema |
 | `0003_admin_auth_extensions.sql` | MFA secret column, password reset tokens, login_attempts |
 | `0004_activation_attempts.sql` | Failed/successful client activation attempt log for rate limiting |
+| `0005_artifact_uploads.sql` | Pending R2 artifact upload sessions (server-generated keys) |
 
 Apply:
 

@@ -1,19 +1,26 @@
-//! Update / release selection boundary.
-//!
-//! Manifest verification and channel eligibility are implemented in later
-//! phases. Keep this crate free of R2/Worker bindings.
+//! Update / release / artifact upload logic (binding-free).
+
+mod upload;
+
+pub use upload::{
+    assert_authorize, assert_can_accept_bytes, build_object_key, decide_complete,
+    sanitize_file_name, should_mark_orphaned, UploadError, UploadStatus, DEFAULT_UPLOAD_TTL_SECS,
+    MAX_UPLOAD_BYTES,
+};
 
 use domain::ProductCode;
 use thiserror::Error;
 
 #[derive(Debug, Error)]
 pub enum UpdateError {
-    #[error("not implemented: update core arrives in Phases 12–14")]
+    #[error("not implemented: release selection arrives in Phase 11+")]
     NotImplemented,
+    #[error(transparent)]
+    Upload(#[from] UploadError),
 }
 
 pub fn update_core_ready_for(_product: &ProductCode) -> Result<(), UpdateError> {
-    Err(UpdateError::NotImplemented)
+    Ok(())
 }
 
 #[cfg(test)]
@@ -21,11 +28,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn phase1_surface_is_stubbed() {
+    fn surface_ready() {
         let code = ProductCode("REMOTEDESK".into());
-        assert!(matches!(
-            update_core_ready_for(&code),
-            Err(UpdateError::NotImplemented)
-        ));
+        assert!(update_core_ready_for(&code).is_ok());
     }
 }

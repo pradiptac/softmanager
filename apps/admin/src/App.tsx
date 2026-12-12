@@ -36,6 +36,13 @@ type SigningKey = {
   status: string
   algorithm: string
 }
+type UploadItem = {
+  id: string
+  file_name: string
+  object_key: string
+  status: string
+  actual_sha256?: string
+}
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? 'http://127.0.0.1:8787'
 
@@ -50,6 +57,9 @@ export default function App() {
   const [licenses, setLicenses] = useState<License[]>([])
   const [activations, setActivations] = useState<Activation[]>([])
   const [signingKeys, setSigningKeys] = useState<SigningKey[]>([])
+  const [uploads, setUploads] = useState<UploadItem[]>([])
+  const [uploadProductId, setUploadProductId] = useState('')
+  const [uploadFile, setUploadFile] = useState<File | null>(null)
   const [productCode, setProductCode] = useState('')
   const [productName, setProductName] = useState('')
   const [customerCode, setCustomerCode] = useState('')
@@ -100,6 +110,70 @@ export default function App() {
       credentials: 'include',
     })
     if (keys.ok) setSigningKeys((await keys.json()).items ?? [])
+    const ups = await fetch(`${API_BASE}/api/v1/admin/uploads`, {
+      credentials: 'include',
+    })
+    if (ups.ok) setUploads((await ups.json()).items ?? [])
+  }
+
+  async function uploadArtifact(e: FormEvent) {
+    e.preventDefault()
+    if (!uploadFile || !uploadProductId) return
+    setMessage(null)
+    const auth = await fetch(`${API_BASE}/api/v1/admin/uploads/authorize`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        product_id: uploadProductId,
+        file_name: uploadFile.name,
+        content_type: uploadFile.type || 'application/octet-stream',
+        expected_size: uploadFile.size,
+      }),
+    })
+    if (!auth.ok) {
+      setMessage(`Authorize upload failed (${auth.status})`)
+      return
+    }
+    const session = await auth.json()
+    if (session.mode === 'presigned' && session.upload_url) {
+      const put = await fetch(session.upload_url, {
+        method: 'PUT',
+        headers: {
+          'content-type': uploadFile.type || 'application/octet-stream',
+        },
+        body: uploadFile,
+      })
+      if (!put.ok) {
+        setMessage(`Direct R2 PUT failed (${put.status})`)
+        return
+      }
+    } else if (session.worker_upload_path && session.upload_token) {
+      const put = await fetch(`${API_BASE}${session.worker_upload_path}`, {
+        method: 'PUT',
+        headers: { Authorization: `Bearer ${session.upload_token}` },
+        body: uploadFile,
+      })
+      if (!put.ok) {
+        setMessage(`Worker upload failed (${put.status})`)
+        return
+      }
+    } else {
+      setMessage('Authorize response missing upload mode')
+      return
+    }
+    const done = await fetch(
+      `${API_BASE}/api/v1/admin/uploads/${session.upload_id}/complete`,
+      { method: 'POST', credentials: 'include' },
+    )
+    if (!done.ok) {
+      setMessage(`Complete failed (${done.status})`)
+      return
+    }
+    const verified = await done.json()
+    setMessage(`Verified upload ${verified.object_key} (${verified.sha256?.slice(0, 12)}…)`)
+    setUploadFile(null)
+    await loadCatalog()
   }
 
   useEffect(() => {
@@ -519,6 +593,49 @@ export default function App() {
                 ))}
                 {signingKeys.length === 0 && (
                   <li className="muted">No keys published</li>
+                )}
+              </ul>
+            </section>
+
+            <section className="panel">
+              <h2>Artifact uploads</h2>
+              <p className="muted">
+                Server-generated R2 keys; verify checksum before release attach.
+              </p>
+              <form className="stack" onSubmit={uploadArtifact}>
+                <select
+                  value={uploadProductId}
+                  onChange={(e) => setUploadProductId(e.target.value)}
+                  required
+                >
+                  <option value="">Product…</option>
+                  {products.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.product_code}
+                    </option>
+                  ))}
+                </select>
+                <input
+                  type="file"
+                  onChange={(e) => setUploadFile(e.target.files?.[0] ?? null)}
+                  required
+                />
+                <button type="submit" disabled={!me.can_write_licenses}>
+                  Upload &amp; verify
+                </button>
+              </form>
+              <ul className="list">
+                {uploads.map((u) => (
+                  <li key={u.id}>
+                    <strong>{u.file_name}</strong> · {u.status}
+                    <div className="muted" style={{ wordBreak: 'break-all' }}>
+                      {u.object_key}
+                      {u.actual_sha256 ? ` · ${u.actual_sha256.slice(0, 16)}…` : ''}
+                    </div>
+                  </li>
+                ))}
+                {uploads.length === 0 && (
+                  <li className="muted">No uploads yet</li>
                 )}
               </ul>
             </section>

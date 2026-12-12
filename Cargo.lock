@@ -23,6 +23,7 @@ dependencies = [
  "licensing-core",
  "serde",
  "serde_json",
+ "update-core",
  "worker",
  "worker-macros",
 ]
@@ -218,6 +219,7 @@ dependencies = [
  "ed25519-dalek",
  "getrandom 0.2.17",
  "hex",
+ "hmac",
  "rand_core 0.6.4",
  "serde_json",
  "sha2",

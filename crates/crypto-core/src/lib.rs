@@ -4,8 +4,10 @@
 //! both native hosts and `wasm32-unknown-unknown` (Cloudflare Workers).
 
 mod canonical;
+mod sigv4;
 
 pub use canonical::{canonical_json, canonical_json_bytes};
+pub use sigv4::{presign_r2_url, R2PresignConfig};
 
 use ed25519_dalek::{Signature, Signer, SigningKey, Verifier, VerifyingKey};
 use rand_core::OsRng;
