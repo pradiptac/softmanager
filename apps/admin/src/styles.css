@@ -90,6 +90,13 @@ button {
   padding-left: 0.4rem;
   padding-right: 0.4rem;
   align-items: stretch;
+  /* Allow hover flyouts to paint over the main pane. */
+  overflow: visible;
+  z-index: 40;
+}
+
+.sidebar.rail .sidebar-nav {
+  overflow: visible;
 }
 
 .sidebar-brand {
@@ -283,8 +290,78 @@ button {
 
 .nav-link.rail-link,
 .nav-group-toggle.rail-link {
+  position: relative;
   justify-content: center;
   padding: 0;
+  height: 2.35rem;
+}
+
+.nav-group-toggle.rail-link.active,
+.rail-group.has-active > .nav-group-toggle.rail-link {
+  background: var(--surface-3);
+  color: var(--ink);
+  box-shadow: inset 2px 0 0 var(--nav-active);
+}
+
+.nav-group-toggle.rail-link.active .nav-ico,
+.rail-group.has-active > .nav-group-toggle.rail-link .nav-ico {
+  color: var(--ink);
+}
+
+.rail-group {
+  position: relative;
+}
+
+.rail-menu-caret {
+  position: absolute;
+  right: 3px;
+  bottom: 4px;
+  width: 0;
+  height: 0;
+  border-style: solid;
+  border-width: 0 0 5px 5px;
+  border-color: transparent transparent var(--muted) transparent;
+  opacity: 0.85;
+}
+
+.rail-group.flyout-open .rail-menu-caret,
+.rail-group:hover .rail-menu-caret {
+  border-color: transparent transparent var(--ink) transparent;
+}
+
+.nav-flyout {
+  position: absolute;
+  top: 0;
+  left: calc(100% + 0.35rem);
+  min-width: 11.5rem;
+  max-width: 16rem;
+  padding: 0.45rem 0.35rem 0.4rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
+  z-index: 50;
+}
+
+.nav-flyout-title {
+  padding: 0.15rem 0.55rem 0.4rem;
+  color: var(--muted);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.nav-flyout-items {
+  display: flex;
+  flex-direction: column;
+  gap: 0.05rem;
+}
+
+.nav-link.flyout-link {
+  height: 1.95rem;
+  padding: 0 0.55rem;
+  font-size: 12.5px;
 }
 
 .nav-empty {
