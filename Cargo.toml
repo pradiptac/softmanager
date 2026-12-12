@@ -11,6 +11,8 @@ members = [
     "crates/rust-sdk",
     "crates/sdk-conformance",
     "crates/update-core",
+    "crates/updater-core",
+    "apps/updater",
     "tools/release-tools",
 ]
 
