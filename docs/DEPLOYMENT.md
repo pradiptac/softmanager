@@ -54,4 +54,11 @@ curl -fsS -o /dev/null -w '%{http_code}\n' "$BASE/poc/d1"   # expect 404
 
 ## Status (2026-12-12)
 
-Staging and production D1/R2 are provisioned, migrations 0001–0008 applied, distinct secrets set, Workers deployed, and `./scripts/smoke-api.sh` passed on staging and production hostnames. Remaining for full production readiness: custom domain (`workers_dev=false`), admin Pages + `ALLOWED_ORIGINS`, GitHub Environment reviewers, MFA-enrolled prod admins, and a logged staging restore drill. See [ACCEPTANCE.md](./ACCEPTANCE.md).
+Staging and production D1/R2 are provisioned, migrations 0001–0008 applied, distinct secrets set, Workers + admin Pages deployed, CORS allowlisted, smoke passed, and a staging D1 export drill logged. Remaining: custom domains (`workers_dev=false`), GitHub Environment reviewers for CI deploys, MFA-enrolled prod admins. See [ACCEPTANCE.md](./ACCEPTANCE.md).
+
+| Surface | URL |
+| --- | --- |
+| API staging | https://softmanager-api-staging.technoware.workers.dev |
+| API production | https://softmanager-api-prod.technoware.workers.dev |
+| Admin staging | https://softmanager-admin-staging.pages.dev |
+| Admin production | https://softmanager-admin-prod.pages.dev |

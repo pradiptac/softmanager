@@ -41,6 +41,9 @@ name = "softmanager-api-staging"
 workers_dev = true
 # Never set ALLOW_POC_ROUTES on staging.
 
+[env.staging.vars]
+ALLOWED_ORIGINS = "https://softmanager-admin-staging.pages.dev"
+
 [[env.staging.d1_databases]]
 binding = "DB"
 database_name = "softmanager-staging"
@@ -58,7 +61,7 @@ workers_dev = true
 
 [env.production.vars]
 REQUIRE_ADMIN_MFA = "1"
-# ALLOWED_ORIGINS = "https://admin.example.com"
+ALLOWED_ORIGINS = "https://softmanager-admin-prod.pages.dev"
 # Never set ALLOW_POC_ROUTES in production.
 
 [[env.production.d1_databases]]

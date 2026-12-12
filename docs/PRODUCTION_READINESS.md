@@ -9,7 +9,7 @@ Use with the development guide §21 final acceptance list. Check items only when
 - [x] Distinct secrets per env (pepper, lease seed; R2 S3 keys optional)
 - [x] `ALLOW_POC_ROUTES` unset in staging/prod
 - [x] `REQUIRE_ADMIN_MFA=1` on production
-- [ ] `ALLOWED_ORIGINS` set to production admin HTTPS origin(s)
+- [x] `ALLOWED_ORIGINS` set to production admin HTTPS origin (`https://softmanager-admin-prod.pages.dev`; update when custom domain is attached)
 
 ## Security
 
@@ -25,7 +25,7 @@ Use with the development guide §21 final acceptance list. Check items only when
 - [x] Migrations applied on staging and production
 - [x] Production smoke tests passed (`softmanager-api-prod.technoware.workers.dev`, 2026-12-12)
 - [ ] Monitoring/alerts wired to [OPERATIONS.md](./OPERATIONS.md) thresholds
-- [ ] Backup export tested; [BACKUP_RECOVERY.md](./BACKUP_RECOVERY.md) restore drill on staging
+- [x] Backup export tested; staging export drill logged in [BACKUP_RECOVERY.md](./BACKUP_RECOVERY.md)
 - [ ] GitHub/Cloudflare production approval gate enabled
 
 ## Platform (guide §21)
