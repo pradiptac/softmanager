@@ -1,6 +1,16 @@
 import { useCallback, useEffect, useState } from 'react'
 import { apiJson } from '../api'
 import { useAuth } from '../auth'
+import {
+  Badge,
+  Linkish,
+  Muted,
+  ResourceTable,
+  StatusCheck,
+  statusTone,
+  type ColumnDef,
+  type FilterDef,
+} from '../components/table'
 import type { SigningKey } from '../types'
 
 export function SigningKeysPage() {
@@ -20,38 +30,72 @@ export function SigningKeysPage() {
   async function publish() {
     const res = await apiJson('/api/v1/admin/signing-keys/publish', { method: 'POST' })
     setMessage(
-      res.ok
-        ? 'Published active lease signing public key'
-        : `Publish failed (${res.status})`,
+      res.ok ? 'Published active lease signing public key' : `Publish failed (${res.status})`,
     )
     await load()
   }
 
+  const columns: ColumnDef<SigningKey>[] = [
+    {
+      id: 'key_id',
+      header: 'key id',
+      primary: true,
+      cell: (r) => <Linkish>{r.key_id}</Linkish>,
+      value: (r) => r.key_id,
+    },
+    {
+      id: 'algorithm',
+      header: 'algorithm',
+      cell: (r) => <Badge>{r.algorithm}</Badge>,
+      value: (r) => r.algorithm,
+    },
+    {
+      id: 'status',
+      header: 'status',
+      cell: (r) => <Badge tone={statusTone(r.status)}>{r.status}</Badge>,
+      value: (r) => r.status,
+    },
+    {
+      id: 'active',
+      header: 'active',
+      cell: (r) => <StatusCheck active={r.status.toLowerCase() === 'active'} />,
+      value: (r) => (r.status.toLowerCase() === 'active' ? 1 : 0),
+    },
+    {
+      id: 'public_key',
+      header: 'public key',
+      cell: (r) => <Muted>{`${r.public_key.slice(0, 24)}…`}</Muted>,
+      value: (r) => r.public_key,
+    },
+  ]
+
+  const filters: FilterDef<SigningKey>[] = [
+    {
+      id: 'status',
+      label: 'Status',
+      options: [...new Set(keys.map((i) => i.status))].map((s) => ({ value: s, label: s })),
+      getValue: (r) => r.status,
+    },
+  ]
+
   return (
-    <div>
-      <section className="panel">
-        <h2>Lease signing keys</h2>
-        <p className="muted">Public keys only. Private seed stays in Worker secrets.</p>
-        <div className="actions">
-          <button type="button" disabled={!me?.can_write_licenses} onClick={() => void publish()}>
-            Publish active key
-          </button>
-        </div>
-        {message ? <p className="ok">{message}</p> : null}
-        <ul className="list">
-          {keys.map((k) => (
-            <li key={k.key_id}>
-              <div>
-                <strong>{k.key_id}</strong> · {k.status} · {k.algorithm}
-                <div className="muted" style={{ wordBreak: 'break-all' }}>
-                  {k.public_key}
-                </div>
-              </div>
-            </li>
-          ))}
-          {!keys.length ? <li className="muted">No keys published</li> : null}
-        </ul>
-      </section>
-    </div>
+    <ResourceTable
+      resourceKey="signing-keys"
+      crumbs={['Releases', 'Signing keys']}
+      rows={keys}
+      rowKey={(r) => r.key_id}
+      columns={columns}
+      filters={filters}
+      searchPlaceholder="Search signing keys..."
+      message={message}
+      hideImport
+      emptyTitle="No keys published"
+      primaryAction={{
+        label: 'Publish active key',
+        onClick: () => void publish(),
+        disabled: !me?.can_write_licenses,
+        plus: false,
+      }}
+    />
   )
 }

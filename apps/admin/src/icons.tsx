@@ -191,3 +191,76 @@ export function IconList(p: IconProps) {
     </svg>
   )
 }
+
+export function IconFilter(p: IconProps) {
+  return (
+    <svg {...base(p)}>
+      <path d="M4 4h16l-6 7.5V20l-4-2v-6.5L4 4z" />
+    </svg>
+  )
+}
+
+export function IconColumns(p: IconProps) {
+  return (
+    <svg {...base(p)}>
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <path d="M9 4v16M15 4v16" />
+    </svg>
+  )
+}
+
+export function IconDownload(p: IconProps) {
+  return (
+    <svg {...base(p)}>
+      <path d="M12 3v12M7 10l5 5 5-5M5 21h14" />
+    </svg>
+  )
+}
+
+export function IconUploadArrow(p: IconProps) {
+  return (
+    <svg {...base(p)}>
+      <path d="M12 21V9M7 14l5-5 5 5M5 3h14" />
+    </svg>
+  )
+}
+
+export function IconSliders(p: IconProps) {
+  return (
+    <svg {...base(p)}>
+      <path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6" />
+    </svg>
+  )
+}
+
+export function IconPlus(p: IconProps) {
+  return (
+    <svg {...base(p)}>
+      <path d="M12 5v14M5 12h14" />
+    </svg>
+  )
+}
+
+export function IconCheck(p: IconProps) {
+  return (
+    <svg {...base(p)}>
+      <path d="M20 6 9 17l-5-5" />
+    </svg>
+  )
+}
+
+export function IconX(p: IconProps) {
+  return (
+    <svg {...base(p)}>
+      <path d="M18 6 6 18M6 6l12 12" />
+    </svg>
+  )
+}
+
+export function IconChevronDown(p: IconProps) {
+  return (
+    <svg {...base(p)}>
+      <path d="m6 9 6 6 6-6" />
+    </svg>
+  )
+}

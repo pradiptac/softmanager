@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../auth'
+import { CommandPalette, GlobalSearchButton } from '../components/table'
 import { IconCollapse, IconExpand, IconSearch } from '../icons'
 import {
+  crumbsForPath,
   filterNav,
   groupContainsPath,
   initialsFromId,
   NAV_GROUPS,
-  titleForPath,
   type NavGroup,
   type NavItem,
 } from '../nav'
@@ -35,6 +36,8 @@ export function Shell() {
   const [filter, setFilter] = useState('')
   const [rail, setRail] = useState(() => localStorage.getItem(SIDEBAR_KEY) === '1')
   const [expanded, setExpanded] = useState<Record<string, boolean>>(loadExpanded)
+  const [cmdkOpen, setCmdkOpen] = useState(false)
+  const crumbs = useMemo(() => crumbsForPath(location.pathname), [location.pathname])
 
   useEffect(() => {
     localStorage.setItem(SIDEBAR_KEY, rail ? '1' : '0')
@@ -43,6 +46,17 @@ export function Shell() {
   useEffect(() => {
     localStorage.setItem(GROUPS_KEY, JSON.stringify(expanded))
   }, [expanded])
+
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        setCmdkOpen(true)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
 
   const { top, groups, bottom } = useMemo(() => filterNav(filter), [filter])
   const filtering = filter.trim().length > 0
@@ -191,7 +205,7 @@ export function Shell() {
       {sidebar}
       <div className="main">
         <header className="topbar">
-          <div>
+          <div className="topbar-left">
             <button
               type="button"
               className="secondary mobile-toggle"
@@ -199,17 +213,24 @@ export function Shell() {
             >
               Menu
             </button>
-            <h1>{titleForPath(location.pathname)}</h1>
+            <nav className="top-crumbs" aria-label="Breadcrumb">
+              {crumbs.map((c, i) => (
+                <span key={`${c}-${i}`}>
+                  {i > 0 ? <span className="crumb-sep"> / </span> : null}
+                  <span className={i === crumbs.length - 1 ? 'crumb-current' : 'crumb-parent'}>
+                    {c}
+                  </span>
+                </span>
+              ))}
+            </nav>
           </div>
-          <div className="meta">
-            {me?.admin_user_id}
-            {me?.can_write_licenses ? ' · write' : ' · read'}
-          </div>
+          <GlobalSearchButton onOpen={() => setCmdkOpen(true)} />
         </header>
         <div className="content">
           <Outlet />
         </div>
       </div>
+      <CommandPalette open={cmdkOpen} onClose={() => setCmdkOpen(false)} />
     </div>
   )
 }

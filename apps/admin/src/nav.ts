@@ -146,3 +146,24 @@ export function initialsFromId(id: string): string {
   if (parts.length >= 2) return (parts[0]![0]! + parts[1]![0]!).toUpperCase()
   return id.slice(0, 2).toUpperCase()
 }
+
+/** Breadcrumb segments for the current path: [group, page]. */
+export function crumbsForPath(pathname: string): string[] {
+  for (const item of NAV_TOP) {
+    if (item.to === pathname) return [item.label]
+  }
+  for (const g of NAV_GROUPS) {
+    for (const item of g.items) {
+      if (
+        item.to === pathname ||
+        (item.to !== '/' && pathname.startsWith(`${item.to}/`))
+      ) {
+        return [g.label, TITLE_ALIASES[pathname] ?? item.label]
+      }
+    }
+  }
+  for (const item of NAV_BOTTOM) {
+    if (item.to === pathname) return [item.label]
+  }
+  return ['Softmanager']
+}
