@@ -66,8 +66,12 @@ _None open after Phase 18 fixes._
 
 ## Residual production blockers (Phase 19)
 
-- Separate prod D1/R2/secrets/signing keys
-- Enforce admin MFA for privileged roles
-- Disable PoC permanently; remove seed credentials
-- Custom domain + locked CORS
-- Backup/restore drill
+Addressed in code/docs on the Phase 19 branch; still require operator action on real envs:
+
+- [x] Documented separate staging/prod wrangler envs (replace placeholder D1 IDs before deploy)
+- [x] `REQUIRE_ADMIN_MFA` for privileged roles (`super_admin`, `license_admin`, `release_manager`)
+- [x] `ALLOWED_ORIGINS` CORS + OPTIONS preflight
+- [x] [DEPLOYMENT.md](./DEPLOYMENT.md) / [BACKUP_RECOVERY.md](./BACKUP_RECOVERY.md) / [PRODUCTION_READINESS.md](./PRODUCTION_READINESS.md)
+- [ ] Provision real prod D1/R2; set distinct secrets; never set `ALLOW_POC_ROUTES` in prod
+- [ ] Custom domain + HTTPS; remove/rotate seed credentials
+- [ ] Staging restore drill logged

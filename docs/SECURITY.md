@@ -30,6 +30,8 @@
 
 Dev seed user: `admin@example.test` / `ChangeMe-Dev-Only!` (local/dev only).
 
+Production: set `REQUIRE_ADMIN_MFA=1` so privileged roles (`super_admin`, `license_admin`, `release_manager`) cannot obtain a session without MFA enrolled. Set `ALLOWED_ORIGINS` for the admin SPA HTTPS origin(s).
+
 ## Logging
 
 Do not log API tokens, session cookies, MFA secrets, license plaintext, or signing material.

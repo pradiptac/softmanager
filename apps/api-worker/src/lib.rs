@@ -14,6 +14,7 @@ mod admin_signing_keys;
 mod admin_uploads;
 mod client_licenses;
 mod client_updates;
+mod cors;
 mod lease_signing;
 
 use api_contracts::HealthResponse;
@@ -60,12 +61,17 @@ struct CryptoResponse {
 
 #[event(fetch)]
 async fn fetch(req: Request, env: Env, _ctx: Context) -> Result<Response> {
-    Router::new()
+    let method = req.method();
+    let origin = req.headers().get("Origin")?.unwrap_or_default();
+    if method == Method::Options {
+        return cors::preflight(&req, &env);
+    }
+    let res = Router::new()
         .get_async("/health", |_req, _ctx| async move {
             Response::from_json(&HealthResponse {
                 status: "ok".into(),
                 service: "softmanager-api".into(),
-                phase: "18".into(),
+                phase: "19".into(),
             })
         })
         .post_async("/api/v1/admin/auth/login", admin_auth::login)
@@ -269,8 +275,9 @@ async fn fetch(req: Request, env: Env, _ctx: Context) -> Result<Response> {
         .get_async("/", |_req, _ctx| async move {
             Response::ok("softmanager API — try /health")
         })
-        .run(req, env)
-        .await
+        .run(req, env.clone())
+        .await?;
+    cors::apply_cors_origin(&origin, &env, res)
 }
 
 #[derive(serde::Deserialize)]

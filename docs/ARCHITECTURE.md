@@ -110,8 +110,8 @@ Separate process for staging, verifying, patching, rollback, and restart — not
 | 15 — C++ SDK | Complete |
 | 16 — Updater and rollback | Complete |
 | 17 — Analytics, audit, operations | Complete |
-| 18 — Security audit | Current |
-| 19 — Production deployment | Not started |
+| 18 — Security audit | Complete |
+| 19 — Production deployment prep | Complete (docs/config; cutover not claimed) |
 
 Module inventory: [MODULES.md](./MODULES.md).  
 See [CLOUDFLARE_COMPATIBILITY.md](./CLOUDFLARE_COMPATIBILITY.md) and [ADR/0001-platform-architecture.md](./ADR/0001-platform-architecture.md).

@@ -25,3 +25,12 @@ Default audit retention target: **90 days**. Operators should schedule D1 cleanu
 | R2 usage | 70% plan | 90% plan |
 
 Wire these into Cloudflare analytics / external monitors; the admin summary surfaces the raw counters for investigation.
+
+## Monitoring hooks
+
+- Cloudflare Workers analytics: request success rate, CPU time, errors.
+- D1/R2 usage dashboards vs plan quotas (see thresholds above).
+- Alert when `validation_failures_24h / max(validations_ok_24h,1)` exceeds warning ratio.
+- On-call: use admin **Operations** panel + redacted audit export; never paste session cookies or license keys into tickets.
+
+See also [DEPLOYMENT.md](./DEPLOYMENT.md) and [BACKUP_RECOVERY.md](./BACKUP_RECOVERY.md).
