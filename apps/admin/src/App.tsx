@@ -20,6 +20,7 @@ import { ResetPasswordPage } from './pages/ResetPassword'
 import { SdksPage } from './pages/Sdks'
 import { SigningKeysPage } from './pages/SigningKeys'
 import { SystemDataIoPage } from './pages/SystemDataIo'
+import { SystemDiagnosticsPage } from './pages/SystemDiagnostics'
 import { SystemServerPage } from './pages/SystemServer'
 import { SystemStoragePage } from './pages/SystemStorage'
 import { UploadsPage } from './pages/Uploads'
@@ -52,6 +53,7 @@ export default function App() {
             <Route path="system/server" element={<SystemServerPage />} />
             <Route path="system/storage" element={<SystemStoragePage />} />
             <Route path="system/data-io" element={<SystemDataIoPage />} />
+            <Route path="system/diagnostics" element={<SystemDiagnosticsPage />} />
             <Route path="audit" element={<AuditPage />} />
             <Route path="help" element={<HelpHomePage />} />
             <Route path="help/integration" element={<HelpIntegrationPage />} />

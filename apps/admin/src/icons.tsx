@@ -301,3 +301,12 @@ export function IconSystem(p: IconProps) {
     </svg>
   )
 }
+
+export function IconDiag(p: IconProps) {
+  return (
+    <svg {...base(p)}>
+      <path d="M4 19h16M7 16V9M12 16V5M17 16v-4" />
+      <path d="M4 19a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2" />
+    </svg>
+  )
+}

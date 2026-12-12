@@ -149,6 +149,10 @@ async fn fetch(req: Request, env: Env, _ctx: Context) -> Result<Response> {
             "/api/v1/admin/system/status",
             admin_system::system_status,
         )
+        .get_async(
+            "/api/v1/admin/system/diagnostics",
+            admin_system::system_diagnostics,
+        )
         .get_async("/api/v1/admin/audit", admin_analytics::list_audit)
         .get_async("/api/v1/admin/audit/export", admin_analytics::export_audit)
         .get_async("/api/v1/keys/lease", admin_signing_keys::list_public_keys)

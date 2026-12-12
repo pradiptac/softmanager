@@ -130,4 +130,24 @@ export type SystemStatus = {
   io: SystemIoInfo
 }
 
+export type DiagnosticEntry = {
+  id: string
+  created_at: string
+  source: string
+  severity: string
+  category: string
+  summary: string
+  detail: string
+  entity_type?: string | null
+  entity_id?: string | null
+  request_id?: string | null
+}
+
+export type DiagnosticsResponse = {
+  generated_at_ms: number
+  window_hours: number
+  items: DiagnosticEntry[]
+  notes: string[]
+}
+
 export const API_BASE = import.meta.env.VITE_API_BASE_URL ?? 'http://127.0.0.1:8787'

@@ -435,3 +435,270 @@ pub async fn system_status(req: Request, ctx: RouteContext<()>) -> Result<Respon
         },
     })
 }
+
+#[derive(Serialize)]
+struct DiagnosticEntry {
+    id: String,
+    created_at: String,
+    source: String,
+    severity: String,
+    category: String,
+    summary: String,
+    detail: String,
+    entity_type: Option<String>,
+    entity_id: Option<String>,
+    request_id: Option<String>,
+}
+
+#[derive(Serialize)]
+struct DiagnosticsResponse {
+    generated_at_ms: i64,
+    window_hours: i64,
+    items: Vec<DiagnosticEntry>,
+    notes: Vec<&'static str>,
+}
+
+fn severity_for_license_event(event_type: &str, event_result: &str) -> &'static str {
+    let t = event_type.to_lowercase();
+    let r = event_result.to_lowercase();
+    if t.contains("fail")
+        || t.contains("denied")
+        || r.contains("fail")
+        || r.contains("denied")
+        || r.contains("error")
+    {
+        return "error";
+    }
+    if t.contains("suspend") || t.contains("revoke") || r.contains("warn") {
+        return "warn";
+    }
+    "info"
+}
+
+fn truncate(s: &str, max: usize) -> String {
+    if s.chars().count() <= max {
+        return s.to_string();
+    }
+    let mut out: String = s.chars().take(max).collect();
+    out.push('…');
+    out
+}
+
+/// Unified diagnostic stream for bug fixing (license events, activation attempts, upload errors, audit).
+pub async fn system_diagnostics(req: Request, ctx: RouteContext<()>) -> Result<Response> {
+    let db = ctx.env.d1("DB")?;
+    if let Err(res) = require_permission(&db, &req, &ctx.env, "audit.read").await {
+        return Ok(res);
+    }
+
+    let url = req.url()?;
+    let hours = url
+        .query_pairs()
+        .find(|(k, _)| k == "hours")
+        .and_then(|(_, v)| v.parse::<i64>().ok())
+        .unwrap_or(72)
+        .clamp(1, 168);
+    let limit = url
+        .query_pairs()
+        .find(|(k, _)| k == "limit")
+        .and_then(|(_, v)| v.parse::<i64>().ok())
+        .unwrap_or(200)
+        .clamp(1, 500);
+
+    let now = Date::now().as_millis() as i64;
+    let since = format!("{}", now - hours * 3_600_000);
+    let per_source = (limit / 4).max(25) as f64;
+
+    let mut items: Vec<DiagnosticEntry> = Vec::new();
+
+    #[derive(Deserialize)]
+    struct LicenseEventRow {
+        id: String,
+        license_id: String,
+        activation_id: Option<String>,
+        event_type: String,
+        event_result: String,
+        request_id: Option<String>,
+        created_at: String,
+    }
+    let license_rows = db
+        .prepare(
+            "SELECT id, license_id, activation_id, event_type, event_result, request_id, created_at
+             FROM license_events
+             WHERE created_at >= ?1
+             ORDER BY created_at DESC
+             LIMIT ?2",
+        )
+        .bind(&[since.clone().into(), per_source.into()])?
+        .all()
+        .await?
+        .results::<LicenseEventRow>()
+        .unwrap_or_default();
+    for r in license_rows {
+        let sev = severity_for_license_event(&r.event_type, &r.event_result);
+        items.push(DiagnosticEntry {
+            id: format!("le:{}", r.id),
+            created_at: r.created_at,
+            source: "license_events".into(),
+            severity: sev.into(),
+            category: r.event_type.clone(),
+            summary: format!("{} → {}", r.event_type, truncate(&r.event_result, 80)),
+            detail: format!(
+                "license={} activation={}",
+                truncate(&r.license_id, 12),
+                r.activation_id
+                    .as_deref()
+                    .map(|a| truncate(a, 12))
+                    .unwrap_or_else(|| "—".into())
+            ),
+            entity_type: Some("license".into()),
+            entity_id: Some(r.license_id),
+            request_id: r.request_id,
+        });
+    }
+
+    #[derive(Deserialize)]
+    struct AttemptRow {
+        id: String,
+        fingerprint_hash: String,
+        success: f64,
+        created_at: String,
+    }
+    let attempt_rows = db
+        .prepare(
+            "SELECT id, fingerprint_hash, success, created_at
+             FROM activation_attempts
+             WHERE created_at >= ?1
+             ORDER BY created_at DESC
+             LIMIT ?2",
+        )
+        .bind(&[since.clone().into(), per_source.into()])?
+        .all()
+        .await;
+    if let Ok(rows) = attempt_rows {
+        for r in rows.results::<AttemptRow>().unwrap_or_default() {
+            let ok = r.success as i64 == 1;
+            items.push(DiagnosticEntry {
+                id: format!("aa:{}", r.id),
+                created_at: r.created_at,
+                source: "activation_attempts".into(),
+                severity: if ok { "info".into() } else { "warn".into() },
+                category: if ok {
+                    "activation.ok".into()
+                } else {
+                    "activation.fail".into()
+                },
+                summary: if ok {
+                    "Activation attempt succeeded".into()
+                } else {
+                    "Activation attempt failed (rate-limit / invalid)".into()
+                },
+                detail: format!("fingerprint={}", truncate(&r.fingerprint_hash, 16)),
+                entity_type: Some("activation_attempt".into()),
+                entity_id: Some(r.id),
+                request_id: None,
+            });
+        }
+    }
+
+    #[derive(Deserialize)]
+    struct UploadErrRow {
+        id: String,
+        file_name: String,
+        status: String,
+        error_message: Option<String>,
+        created_at: String,
+        completed_at: Option<String>,
+    }
+    let upload_rows = db
+        .prepare(
+            "SELECT id, file_name, status, error_message, created_at, completed_at
+             FROM artifact_uploads
+             WHERE created_at >= ?1
+               AND (status IN ('failed','orphaned','expired') OR error_message IS NOT NULL)
+             ORDER BY created_at DESC
+             LIMIT ?2",
+        )
+        .bind(&[since.clone().into(), per_source.into()])?
+        .all()
+        .await?
+        .results::<UploadErrRow>()
+        .unwrap_or_default();
+    for r in upload_rows {
+        items.push(DiagnosticEntry {
+            id: format!("up:{}", r.id),
+            created_at: r.completed_at.unwrap_or(r.created_at.clone()),
+            source: "artifact_uploads".into(),
+            severity: "error".into(),
+            category: format!("upload.{}", r.status),
+            summary: format!("{} ({})", r.file_name, r.status),
+            detail: truncate(
+                r.error_message.as_deref().unwrap_or("no error_message"),
+                200,
+            ),
+            entity_type: Some("upload".into()),
+            entity_id: Some(r.id),
+            request_id: None,
+        });
+    }
+
+    #[derive(Deserialize)]
+    struct AuditRow {
+        id: String,
+        action: String,
+        entity_type: String,
+        entity_id: Option<String>,
+        request_id: Option<String>,
+        created_at: String,
+    }
+    let audit_rows = db
+        .prepare(
+            "SELECT id, action, entity_type, entity_id, request_id, created_at
+             FROM audit_logs
+             WHERE created_at >= ?1
+             ORDER BY created_at DESC
+             LIMIT ?2",
+        )
+        .bind(&[since.into(), per_source.into()])?
+        .all()
+        .await?
+        .results::<AuditRow>()
+        .unwrap_or_default();
+    for r in audit_rows {
+        let sev = if r.action.contains("fail") || r.action.contains("deny") {
+            "warn"
+        } else {
+            "info"
+        };
+        items.push(DiagnosticEntry {
+            id: format!("au:{}", r.id),
+            created_at: r.created_at,
+            source: "audit_logs".into(),
+            severity: sev.into(),
+            category: r.action.clone(),
+            summary: format!("{} on {}", r.action, r.entity_type),
+            detail: r
+                .entity_id
+                .as_deref()
+                .map(|e| format!("entity_id={}", truncate(e, 16)))
+                .unwrap_or_else(|| "—".into()),
+            entity_type: Some(r.entity_type),
+            entity_id: r.entity_id,
+            request_id: r.request_id,
+        });
+    }
+
+    items.sort_by(|a, b| b.created_at.cmp(&a.created_at));
+    items.truncate(limit as usize);
+
+    Response::from_json(&DiagnosticsResponse {
+        generated_at_ms: now,
+        window_hours: hours,
+        items,
+        notes: vec![
+            "Merged from license_events, activation_attempts, failed uploads, and audit_logs.",
+            "Secrets, license keys, and private URLs are never included.",
+            "Use Filter by severity/source when hunting a client bug.",
+        ],
+    })
+}

@@ -6,6 +6,7 @@ import {
   IconCode,
   IconDashboard,
   IconDevice,
+  IconDiag,
   IconHelp,
   IconIo,
   IconKey,
@@ -83,6 +84,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { to: '/system/server', label: 'Server', icon: IconServer },
       { to: '/system/storage', label: 'Storage', icon: IconStorage },
       { to: '/system/data-io', label: 'Data I/O', icon: IconIo },
+      { to: '/system/diagnostics', label: 'Diagnostic Log', icon: IconDiag },
     ],
   },
   {
