@@ -43,6 +43,14 @@ type UploadItem = {
   status: string
   actual_sha256?: string
 }
+type ReleaseItem = {
+  id: string
+  version: string
+  platform: string
+  architecture: string
+  status: string
+  validated_at?: string
+}
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? 'http://127.0.0.1:8787'
 
@@ -60,6 +68,9 @@ export default function App() {
   const [uploads, setUploads] = useState<UploadItem[]>([])
   const [uploadProductId, setUploadProductId] = useState('')
   const [uploadFile, setUploadFile] = useState<File | null>(null)
+  const [releases, setReleases] = useState<ReleaseItem[]>([])
+  const [relVersion, setRelVersion] = useState('1.0.0')
+  const [relUploadId, setRelUploadId] = useState('')
   const [productCode, setProductCode] = useState('')
   const [productName, setProductName] = useState('')
   const [customerCode, setCustomerCode] = useState('')
@@ -114,6 +125,10 @@ export default function App() {
       credentials: 'include',
     })
     if (ups.ok) setUploads((await ups.json()).items ?? [])
+    const rel = await fetch(`${API_BASE}/api/v1/admin/releases`, {
+      credentials: 'include',
+    })
+    if (rel.ok) setReleases((await rel.json()).items ?? [])
   }
 
   async function uploadArtifact(e: FormEvent) {
@@ -636,6 +651,130 @@ export default function App() {
                 ))}
                 {uploads.length === 0 && (
                   <li className="muted">No uploads yet</li>
+                )}
+              </ul>
+            </section>
+
+            <section className="panel">
+              <h2>Releases</h2>
+              <form
+                className="stack"
+                onSubmit={async (e) => {
+                  e.preventDefault()
+                  if (!uploadProductId) return
+                  const res = await fetch(`${API_BASE}/api/v1/admin/releases`, {
+                    method: 'POST',
+                    credentials: 'include',
+                    headers: { 'content-type': 'application/json' },
+                    body: JSON.stringify({
+                      product_id: uploadProductId,
+                      channel_code: 'stable',
+                      version: relVersion,
+                      platform: 'windows',
+                      architecture: 'x86_64',
+                      rollout_percentage: 100,
+                    }),
+                  })
+                  setMessage(
+                    res.ok
+                      ? `Release draft created`
+                      : `Create release failed (${res.status})`,
+                  )
+                  await loadCatalog()
+                }}
+              >
+                <input
+                  value={relVersion}
+                  onChange={(e) => setRelVersion(e.target.value)}
+                  placeholder="Version"
+                  required
+                />
+                <button type="submit">Create draft release</button>
+              </form>
+              <ul className="list">
+                {releases.map((r) => (
+                  <li key={r.id}>
+                    <div>
+                      <strong>
+                        {r.version}
+                      </strong>{' '}
+                      · {r.platform}/{r.architecture} · {r.status}
+                      {r.validated_at ? ' · validated' : ''}
+                    </div>
+                    <div className="actions">
+                      <input
+                        placeholder="verified upload id"
+                        value={relUploadId}
+                        onChange={(e) => setRelUploadId(e.target.value)}
+                      />
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await fetch(
+                            `${API_BASE}/api/v1/admin/releases/${r.id}/files`,
+                            {
+                              method: 'POST',
+                              credentials: 'include',
+                              headers: { 'content-type': 'application/json' },
+                              body: JSON.stringify({ upload_id: relUploadId }),
+                            },
+                          )
+                          await loadCatalog()
+                        }}
+                      >
+                        Attach
+                      </button>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const res = await fetch(
+                            `${API_BASE}/api/v1/admin/releases/${r.id}/validate`,
+                            { method: 'POST', credentials: 'include' },
+                          )
+                          setMessage(
+                            res.ok
+                              ? 'Release validated (manifest signed)'
+                              : `Validate failed (${res.status})`,
+                          )
+                          await loadCatalog()
+                        }}
+                      >
+                        Validate
+                      </button>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const res = await fetch(
+                            `${API_BASE}/api/v1/admin/releases/${r.id}/publish`,
+                            { method: 'POST', credentials: 'include' },
+                          )
+                          setMessage(
+                            res.ok
+                              ? 'Release published'
+                              : `Publish failed (${res.status})`,
+                          )
+                          await loadCatalog()
+                        }}
+                      >
+                        Publish
+                      </button>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await fetch(
+                            `${API_BASE}/api/v1/admin/releases/${r.id}/disable`,
+                            { method: 'POST', credentials: 'include' },
+                          )
+                          await loadCatalog()
+                        }}
+                      >
+                        Disable
+                      </button>
+                    </div>
+                  </li>
+                ))}
+                {releases.length === 0 && (
+                  <li className="muted">No releases yet</li>
                 )}
               </ul>
             </section>
