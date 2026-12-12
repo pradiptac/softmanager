@@ -46,6 +46,7 @@ export function Shell() {
   const [filter, setFilter] = useState('')
   const [rail, setRail] = useState(() => localStorage.getItem(SIDEBAR_KEY) === '1')
   const [expanded, setExpanded] = useState<Record<string, boolean>>(loadExpanded)
+  const [flyoutId, setFlyoutId] = useState<string | null>(null)
   const [cmdkOpen, setCmdkOpen] = useState(false)
   const crumbs = useMemo(() => crumbsForPath(location.pathname), [location.pathname])
 
@@ -56,6 +57,14 @@ export function Shell() {
   useEffect(() => {
     localStorage.setItem(GROUPS_KEY, JSON.stringify(expanded))
   }, [expanded])
+
+  useEffect(() => {
+    if (!rail) setFlyoutId(null)
+  }, [rail])
+
+  useEffect(() => {
+    setFlyoutId(null)
+  }, [location.pathname])
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -74,14 +83,14 @@ export function Shell() {
 
   // Keep the group for the current route open (and close the others).
   useEffect(() => {
-    if (filtering) return
+    if (filtering || rail) return
     const match = NAV_GROUPS.find((g) => groupContainsPath(g, location.pathname))
     if (!match) return
     setExpanded((prev) => {
       if (prev[match.id] && Object.values(prev).filter(Boolean).length <= 1) return prev
       return accordionState(match.id)
     })
-  }, [location.pathname, filtering])
+  }, [location.pathname, filtering, rail])
 
   function toggleGroup(id: string) {
     setExpanded((prev) => {
@@ -99,7 +108,12 @@ export function Shell() {
   const roleLabel = me?.roles?.[0]?.replace(/_/g, ' ') || (me?.can_write_licenses ? 'write' : 'read')
   const initials = initialsFromId(userLabel)
 
-  function renderLink(item: NavItem, opts?: { child?: boolean }) {
+  function closeOverlays() {
+    setMobileOpen(false)
+    setFlyoutId(null)
+  }
+
+  function renderLink(item: NavItem, opts?: { child?: boolean; flyout?: boolean }) {
     const ItemIcon = item.icon
     return (
       <NavLink
@@ -111,17 +125,51 @@ export function Shell() {
           [
             'nav-link',
             opts?.child ? 'child' : '',
-            rail ? 'rail-link' : '',
+            opts?.flyout ? 'flyout-link' : '',
+            rail && !opts?.flyout ? 'rail-link' : '',
             isActive ? 'active' : '',
           ]
             .filter(Boolean)
             .join(' ')
         }
-        onClick={() => setMobileOpen(false)}
+        onClick={closeOverlays}
       >
         <ItemIcon size={15} className="nav-ico" />
-        {!rail && <span className="nav-label">{item.label}</span>}
+        {(!rail || opts?.flyout) && <span className="nav-label">{item.label}</span>}
       </NavLink>
+    )
+  }
+
+  function renderRailGroup(group: NavGroup) {
+    const GroupIcon = group.icon
+    const active = groupContainsPath(group, location.pathname)
+    const showFlyout = flyoutId === group.id
+    return (
+      <div
+        key={group.id}
+        className={`nav-block rail-group${active ? ' has-active' : ''}${showFlyout ? ' flyout-open' : ''}`}
+        onMouseEnter={() => setFlyoutId(group.id)}
+        onMouseLeave={() => setFlyoutId((cur) => (cur === group.id ? null : cur))}
+      >
+        <button
+          type="button"
+          className={`nav-group-toggle rail-link${active ? ' active' : ''}`}
+          title={group.label}
+          aria-expanded={showFlyout}
+          aria-haspopup="menu"
+        >
+          {GroupIcon ? <GroupIcon size={16} className="nav-ico" /> : null}
+          <span className="rail-menu-caret" aria-hidden />
+        </button>
+        {showFlyout ? (
+          <div className="nav-flyout" role="menu" aria-label={group.label}>
+            <div className="nav-flyout-title">{group.label}</div>
+            <div className="nav-flyout-items">
+              {group.items.map((item) => renderLink(item, { flyout: true }))}
+            </div>
+          </div>
+        ) : null}
+      </div>
     )
   }
 
@@ -161,27 +209,28 @@ export function Shell() {
         {top.length > 0 && <div className="nav-block">{top.map((item) => renderLink(item))}</div>}
 
         {groups.map((group) => {
+          if (rail) return renderRailGroup(group)
+
           const open = isOpen(group)
           const GroupIcon = group.icon
           return (
             <div key={group.id} className="nav-block">
               <button
                 type="button"
-                className={`nav-group-toggle${rail ? ' rail-link' : ''}`}
-                onClick={() => {
-                  if (!rail) toggleGroup(group.id)
-                }}
+                className="nav-group-toggle"
+                onClick={() => toggleGroup(group.id)}
                 title={group.label}
                 aria-expanded={open}
               >
-                {!rail && <IconChevronMini open={open} />}
+                <IconChevronMini open={open} />
                 {GroupIcon ? <GroupIcon size={15} className="nav-ico" /> : null}
-                {!rail && <span className="nav-label">{group.label}</span>}
+                <span className="nav-label">{group.label}</span>
               </button>
-              {open && !rail && (
-                <div className="nav-children">{group.items.map((item) => renderLink(item, { child: true }))}</div>
-              )}
-              {rail && group.items.map((item) => renderLink(item))}
+              {open ? (
+                <div className="nav-children">
+                  {group.items.map((item) => renderLink(item, { child: true }))}
+                </div>
+              ) : null}
             </div>
           )
         })}
