@@ -4,18 +4,21 @@ import './App.css'
 
 type Health = { status: string; service: string; phase: string }
 type Me = { admin_user_id: string; roles: string[]; can_write_licenses: boolean }
-type Product = {
-  id: string
-  product_code: string
-  name: string
-  status: string
-}
+type Product = { id: string; product_code: string; name: string; status: string }
 type Customer = {
   id: string
   customer_code: string
   company_name: string
-  email?: string
   status: string
+}
+type License = {
+  id: string
+  license_key_hint: string
+  customer_id: string
+  product_id: string
+  license_type: string
+  status: string
+  activation_limit?: number
 }
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? 'http://127.0.0.1:8787'
@@ -28,10 +31,15 @@ export default function App() {
   const [authError, setAuthError] = useState<string | null>(null)
   const [products, setProducts] = useState<Product[]>([])
   const [customers, setCustomers] = useState<Customer[]>([])
+  const [licenses, setLicenses] = useState<License[]>([])
   const [productCode, setProductCode] = useState('')
   const [productName, setProductName] = useState('')
   const [customerCode, setCustomerCode] = useState('')
   const [companyName, setCompanyName] = useState('')
+  const [issueProductId, setIssueProductId] = useState('')
+  const [issueCustomerId, setIssueCustomerId] = useState('')
+  const [issueType, setIssueType] = useState('lifetime_usage_expiring_updates')
+  const [issuedKey, setIssuedKey] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)
 
   async function refreshHealth() {
@@ -52,18 +60,14 @@ export default function App() {
   }
 
   async function loadCatalog() {
-    const [p, c] = await Promise.all([
+    const [p, c, l] = await Promise.all([
       fetch(`${API_BASE}/api/v1/admin/products`, { credentials: 'include' }),
       fetch(`${API_BASE}/api/v1/admin/customers`, { credentials: 'include' }),
+      fetch(`${API_BASE}/api/v1/admin/licenses`, { credentials: 'include' }),
     ])
-    if (p.ok) {
-      const data = await p.json()
-      setProducts(data.items ?? [])
-    }
-    if (c.ok) {
-      const data = await c.json()
-      setCustomers(data.items ?? [])
-    }
+    if (p.ok) setProducts((await p.json()).items ?? [])
+    if (c.ok) setCustomers((await c.json()).items ?? [])
+    if (l.ok) setLicenses((await l.json()).items ?? [])
   }
 
   useEffect(() => {
@@ -97,6 +101,8 @@ export default function App() {
     setMe(null)
     setProducts([])
     setCustomers([])
+    setLicenses([])
+    setIssuedKey(null)
   }
 
   async function createProduct(e: FormEvent) {
@@ -106,10 +112,7 @@ export default function App() {
       method: 'POST',
       credentials: 'include',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        product_code: productCode,
-        name: productName,
-      }),
+      body: JSON.stringify({ product_code: productCode, name: productName }),
     })
     if (!res.ok) {
       setMessage(`Product create failed (${res.status})`)
@@ -143,6 +146,47 @@ export default function App() {
     await loadCatalog()
   }
 
+  async function issueLicense(e: FormEvent) {
+    e.preventDefault()
+    setMessage(null)
+    setIssuedKey(null)
+    const res = await fetch(`${API_BASE}/api/v1/admin/licenses`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        customer_id: issueCustomerId,
+        product_id: issueProductId,
+        license_type: issueType,
+        activation_limit: 3,
+      }),
+    })
+    if (!res.ok) {
+      setMessage(`License issue failed (${res.status})`)
+      return
+    }
+    const data = await res.json()
+    setIssuedKey(data.license_key)
+    setMessage('License issued — copy the key now; it will not be shown again.')
+    await loadCatalog()
+  }
+
+  async function licenseAction(id: string, action: string) {
+    setMessage(null)
+    const res = await fetch(`${API_BASE}/api/v1/admin/licenses/${id}/${action}`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'content-type': 'application/json' },
+      body: action === 'renew' ? '{}' : undefined,
+    })
+    if (!res.ok) {
+      setMessage(`${action} failed (${res.status})`)
+      return
+    }
+    setMessage(`License ${action} ok`)
+    await loadCatalog()
+  }
+
   return (
     <div className="shell">
       <header className="top">
@@ -155,8 +199,8 @@ export default function App() {
       <main className="content">
         <h1>Licenses &amp; updates control plane</h1>
         <p className="lede">
-          Phase 5 foundation screens for products and customers. Server-side
-          auth and permissions are required for every mutation.
+          Issue and manage licenses with separate usage and update entitlements.
+          Plaintext keys are shown only once at issuance.
         </p>
 
         {!me ? (
@@ -197,6 +241,11 @@ export default function App() {
             </div>
 
             {message && <p className="ok">{message}</p>}
+            {issuedKey && (
+              <p className="panel">
+                <strong>License key (once):</strong> <code>{issuedKey}</code>
+              </p>
+            )}
 
             <section className="grid">
               <div className="panel">
@@ -223,9 +272,6 @@ export default function App() {
                       <span className="muted">({p.status})</span>
                     </li>
                   ))}
-                  {products.length === 0 && (
-                    <li className="muted">No products yet</li>
-                  )}
                 </ul>
               </div>
 
@@ -253,11 +299,93 @@ export default function App() {
                       <span className="muted">({c.status})</span>
                     </li>
                   ))}
-                  {customers.length === 0 && (
-                    <li className="muted">No customers yet</li>
-                  )}
                 </ul>
               </div>
+            </section>
+
+            <section className="panel">
+              <h2>Licenses</h2>
+              <form className="stack" onSubmit={issueLicense}>
+                <select
+                  value={issueProductId}
+                  onChange={(e) => setIssueProductId(e.target.value)}
+                  required
+                >
+                  <option value="">Product…</option>
+                  {products.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.product_code}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={issueCustomerId}
+                  onChange={(e) => setIssueCustomerId(e.target.value)}
+                  required
+                >
+                  <option value="">Customer…</option>
+                  {customers.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.customer_code} — {c.company_name}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={issueType}
+                  onChange={(e) => setIssueType(e.target.value)}
+                >
+                  <option value="perpetual">perpetual</option>
+                  <option value="subscription">subscription</option>
+                  <option value="trial">trial</option>
+                  <option value="lifetime_usage_expiring_updates">
+                    lifetime_usage_expiring_updates
+                  </option>
+                  <option value="device_limited">device_limited</option>
+                  <option value="user_limited">user_limited</option>
+                </select>
+                <button type="submit" disabled={!me.can_write_licenses}>
+                  Issue license
+                </button>
+              </form>
+              <ul className="list">
+                {licenses.map((l) => (
+                  <li key={l.id}>
+                    <div>
+                      <strong>{l.license_key_hint}</strong> · {l.license_type} ·{' '}
+                      <span className="muted">{l.status}</span>
+                    </div>
+                    <div className="actions">
+                      <button
+                        type="button"
+                        onClick={() => void licenseAction(l.id, 'suspend')}
+                      >
+                        Suspend
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void licenseAction(l.id, 'resume')}
+                      >
+                        Resume
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void licenseAction(l.id, 'renew')}
+                      >
+                        Renew
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void licenseAction(l.id, 'revoke')}
+                      >
+                        Revoke
+                      </button>
+                    </div>
+                  </li>
+                ))}
+                {licenses.length === 0 && (
+                  <li className="muted">No licenses yet</li>
+                )}
+              </ul>
             </section>
           </>
         )}

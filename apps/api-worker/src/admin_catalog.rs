@@ -87,7 +87,7 @@ pub async fn list_products(req: Request, ctx: RouteContext<()>) -> Result<Respon
             "SELECT id, product_code, name, description, status, created_at, updated_at
              FROM products ORDER BY product_code LIMIT ?1 OFFSET ?2",
         )
-        .bind(&[(limit as i64).into(), (offset as i64).into()])?
+        .bind(&[(limit as f64).into(), (offset as f64).into()])?
         .all()
         .await?
         .results::<Row>()?;
@@ -215,8 +215,8 @@ pub async fn list_customers(req: Request, ctx: RouteContext<()>) -> Result<Respo
         .bind(&[
             q.trim().into(),
             like.into(),
-            limit.into(),
-            offset.into(),
+            (limit as f64).into(),
+            (offset as f64).into(),
         ])?
         .all()
         .await?

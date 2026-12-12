@@ -4,7 +4,7 @@
 
 - Private signing keys never leave the Worker secret store / KMS path.
 - Admin SPA and SDKs receive public keys only.
-- License keys are never stored in plaintext (Phase 6).
+- License keys are never stored in plaintext: HMAC-SHA256 with `LICENSE_KEY_PEPPER`, hint only in DB; plaintext returned once at issue.
 - Server-side authorization is authoritative.
 - Separate secrets per environment (dev / staging / prod).
 
