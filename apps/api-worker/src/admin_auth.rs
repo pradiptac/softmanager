@@ -162,7 +162,36 @@ pub async fn login(mut req: Request, ctx: RouteContext<()>) -> Result<Response> 
         return Ok(res);
     }
 
+    if require_admin_mfa(&ctx.env) {
+        let roles = load_roles(&db, &user.id).await?;
+        if roles.iter().any(|r| {
+            matches!(
+                r.as_str(),
+                "super_admin" | "license_admin" | "release_manager"
+            )
+        }) {
+            return error_response(
+                403,
+                "MFA_REQUIRED",
+                "Privileged administrators must enable MFA before signing in.",
+                false,
+            );
+        }
+    }
+
     issue_session(&db, &user.id).await
+}
+
+fn require_admin_mfa(env: &Env) -> bool {
+    env.var("REQUIRE_ADMIN_MFA")
+        .ok()
+        .map(|v| v.to_string() == "1")
+        .or_else(|| {
+            env.secret("REQUIRE_ADMIN_MFA")
+                .ok()
+                .map(|v| v.to_string() == "1")
+        })
+        .unwrap_or(false)
 }
 
 async fn issue_session(db: &D1Database, admin_user_id: &str) -> Result<Response> {

@@ -39,10 +39,14 @@ bucket_name = "softmanager-poc-artifacts"
 [env.staging]
 name = "softmanager-api-staging"
 workers_dev = true
+# Vars (non-secret): set ALLOWED_ORIGINS in dashboard or:
+# [env.staging.vars]
+# ALLOWED_ORIGINS = "https://admin-staging.example.com"
 
 [[env.staging.d1_databases]]
 binding = "DB"
 database_name = "softmanager-staging"
+# REPLACE before deploy — placeholder must not be used for real traffic
 database_id = "00000000-0000-0000-0000-000000000002"
 migrations_dir = "../../database/migrations"
 
@@ -53,10 +57,15 @@ bucket_name = "softmanager-staging-artifacts"
 [env.production]
 name = "softmanager-api-prod"
 workers_dev = false
+# [env.production.vars]
+# REQUIRE_ADMIN_MFA = "1"
+# ALLOWED_ORIGINS = "https://admin.example.com"
+# Never set ALLOW_POC_ROUTES in production.
 
 [[env.production.d1_databases]]
 binding = "DB"
 database_name = "softmanager-prod"
+# REPLACE before deploy — placeholder must not be used for real traffic
 database_id = "00000000-0000-0000-0000-000000000003"
 migrations_dir = "../../database/migrations"
 
