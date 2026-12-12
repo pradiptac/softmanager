@@ -8,6 +8,8 @@ members = [
     "crates/domain",
     "crates/entitlement-core",
     "crates/licensing-core",
+    "crates/rust-sdk",
+    "crates/sdk-conformance",
     "crates/update-core",
 ]
 
