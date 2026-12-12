@@ -32,6 +32,11 @@ pub fn load_signer(env: &Env) -> Result<SignerContext> {
         .var("LEASE_SIGNING_KEY_ID")
         .ok()
         .map(|v| v.to_string())
+        .or_else(|| {
+            env.secret("LEASE_SIGNING_KEY_ID")
+                .ok()
+                .map(|v| v.to_string())
+        })
         .unwrap_or_else(|| DEFAULT_KEY_ID.to_string());
 
     let bytes = hex::decode(seed_hex.trim()).map_err(|e| Error::RustError(e.to_string()))?;

@@ -3,7 +3,12 @@ import type { FormEvent } from 'react'
 import './App.css'
 
 type Health = { status: string; service: string; phase: string }
-type Me = { admin_user_id: string; roles: string[]; can_write_licenses: boolean }
+type Me = {
+  admin_user_id: string
+  roles: string[]
+  can_write_licenses: boolean
+  mfa_enabled?: boolean
+}
 type Product = { id: string; product_code: string; name: string; status: string }
 type Customer = {
   id: string
@@ -78,8 +83,13 @@ const API_BASE = import.meta.env.VITE_API_BASE_URL ?? 'http://127.0.0.1:8787'
 export default function App() {
   const [health, setHealth] = useState<Health | null>(null)
   const [me, setMe] = useState<Me | null>(null)
-  const [email, setEmail] = useState('admin@example.test')
-  const [password, setPassword] = useState('ChangeMe-Dev-Only!')
+  const [email, setEmail] = useState('admin@iotware.store')
+  const [password, setPassword] = useState('')
+  const [mfaCode, setMfaCode] = useState('')
+  const [mfaPending, setMfaPending] = useState(false)
+  const [mfaSetupRequired, setMfaSetupRequired] = useState(false)
+  const [mfaSecret, setMfaSecret] = useState<string | null>(null)
+  const [mfaOtpauth, setMfaOtpauth] = useState<string | null>(null)
   const [authError, setAuthError] = useState<string | null>(null)
   const [products, setProducts] = useState<Product[]>([])
   const [customers, setCustomers] = useState<Customer[]>([])
@@ -230,17 +240,89 @@ export default function App() {
   async function onLogin(e: FormEvent) {
     e.preventDefault()
     setAuthError(null)
+    setMfaPending(false)
+    setMfaSetupRequired(false)
+    setMfaSecret(null)
+    setMfaOtpauth(null)
     const res = await fetch(`${API_BASE}/api/v1/admin/auth/login`, {
       method: 'POST',
       credentials: 'include',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ email, password }),
     })
+    const body = await res.json().catch(() => null)
+    if (!res.ok) {
+      setAuthError(body?.error?.message ?? `HTTP ${res.status}`)
+      return
+    }
+    if (body?.mfa_required) {
+      setMfaPending(true)
+      return
+    }
+    if (body?.mfa_setup_required) {
+      setMfaSetupRequired(true)
+      await refreshMe()
+      return
+    }
+    await refreshMe()
+    await loadCatalog()
+  }
+
+  async function onMfaVerify(e: FormEvent) {
+    e.preventDefault()
+    setAuthError(null)
+    const res = await fetch(`${API_BASE}/api/v1/admin/auth/mfa/verify`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ code: mfaCode }),
+    })
     if (!res.ok) {
       const body = await res.json().catch(() => null)
       setAuthError(body?.error?.message ?? `HTTP ${res.status}`)
       return
     }
+    setMfaPending(false)
+    setMfaCode('')
+    await refreshMe()
+    await loadCatalog()
+  }
+
+  async function startMfaSetup() {
+    setAuthError(null)
+    const res = await fetch(`${API_BASE}/api/v1/admin/auth/mfa/setup`, {
+      method: 'POST',
+      credentials: 'include',
+    })
+    const body = await res.json().catch(() => null)
+    if (!res.ok) {
+      setAuthError(body?.error?.message ?? `HTTP ${res.status}`)
+      return
+    }
+    setMfaSecret(body.secret)
+    setMfaOtpauth(body.otpauth_url)
+    setMfaSetupRequired(true)
+  }
+
+  async function onMfaConfirm(e: FormEvent) {
+    e.preventDefault()
+    setAuthError(null)
+    const res = await fetch(`${API_BASE}/api/v1/admin/auth/mfa/confirm`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ code: mfaCode }),
+    })
+    if (!res.ok) {
+      const body = await res.json().catch(() => null)
+      setAuthError(body?.error?.message ?? `HTTP ${res.status}`)
+      return
+    }
+    setMfaSetupRequired(false)
+    setMfaSecret(null)
+    setMfaOtpauth(null)
+    setMfaCode('')
+    setMessage('MFA enrolled')
     await refreshMe()
     await loadCatalog()
   }
@@ -251,6 +333,10 @@ export default function App() {
       credentials: 'include',
     })
     setMe(null)
+    setMfaPending(false)
+    setMfaSetupRequired(false)
+    setMfaSecret(null)
+    setMfaOtpauth(null)
     setProducts([])
     setCustomers([])
     setLicenses([])
@@ -369,7 +455,24 @@ export default function App() {
           Plaintext keys are shown only once at issuance.
         </p>
 
-        {!me ? (
+        {mfaPending ? (
+          <form className="panel" onSubmit={onMfaVerify}>
+            <h2>MFA verification</h2>
+            <p className="muted">Enter the 6-digit code from your authenticator.</p>
+            <label>
+              Code
+              <input
+                value={mfaCode}
+                onChange={(e) => setMfaCode(e.target.value)}
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                required
+              />
+            </label>
+            {authError && <p className="warn">{authError}</p>}
+            <button type="submit">Verify</button>
+          </form>
+        ) : !me ? (
           <form className="panel" onSubmit={onLogin}>
             <h2>Sign in</h2>
             <label>
@@ -392,6 +495,46 @@ export default function App() {
             {authError && <p className="warn">{authError}</p>}
             <button type="submit">Sign in</button>
           </form>
+        ) : mfaSetupRequired ? (
+          <section className="panel">
+            <h2>Enroll MFA</h2>
+            <p className="muted">
+              Privileged administrators must enable TOTP before using admin APIs.
+            </p>
+            {!mfaSecret ? (
+              <button type="button" onClick={() => void startMfaSetup()}>
+                Generate authenticator secret
+              </button>
+            ) : (
+              <>
+                <p className="ok">
+                  Secret: <code>{mfaSecret}</code>
+                </p>
+                {mfaOtpauth && (
+                  <p className="muted" style={{ wordBreak: 'break-all' }}>
+                    {mfaOtpauth}
+                  </p>
+                )}
+                <form className="stack" onSubmit={onMfaConfirm}>
+                  <label>
+                    Code from authenticator
+                    <input
+                      value={mfaCode}
+                      onChange={(e) => setMfaCode(e.target.value)}
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      required
+                    />
+                  </label>
+                  <button type="submit">Confirm MFA</button>
+                </form>
+              </>
+            )}
+            {authError && <p className="warn">{authError}</p>}
+            <button type="button" onClick={() => void onLogout()}>
+              Sign out
+            </button>
+          </section>
         ) : (
           <>
             {analytics && (
