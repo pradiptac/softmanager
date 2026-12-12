@@ -130,7 +130,24 @@ pub async fn login(mut req: Request, ctx: RouteContext<()>) -> Result<Response> 
     let _ = record_login_attempt(&db, &email, true).await;
 
     if user.mfa_enabled != 0 {
-        let pending = format!("mfa:{}", user.id);
+        let challenge = new_session_token().map_err(|e| Error::RustError(e.to_string()))?;
+        let challenge_hash = hash_session_token(&challenge);
+        let now = now_ms();
+        let exp = now + 300_000;
+        let _ = db
+            .prepare(
+                "INSERT INTO mfa_challenges (id, admin_user_id, token_hash, expires_at, created_at)
+                 VALUES (?1, ?2, ?3, ?4, ?5)",
+            )
+            .bind(&[
+                new_session_token().unwrap_or_else(|_| "mfa".into()).into(),
+                user.id.clone().into(),
+                challenge_hash.into(),
+                format_iso(exp).into(),
+                format_iso(now).into(),
+            ])?
+            .run()
+            .await;
         let mut res = Response::from_json(&AdminLoginResponse {
             admin_user_id: user.id,
             mfa_required: true,
@@ -139,7 +156,7 @@ pub async fn login(mut req: Request, ctx: RouteContext<()>) -> Result<Response> 
         res.headers_mut().set(
             "Set-Cookie",
             &format!(
-                "{SESSION_COOKIE}={pending}; HttpOnly; Secure; Path=/; SameSite=Strict; Max-Age=300"
+                "{SESSION_COOKIE}={challenge}; HttpOnly; Secure; Path=/; SameSite=Strict; Max-Age=300"
             ),
         )?;
         return Ok(res);
@@ -206,17 +223,41 @@ pub async fn mfa_verify(mut req: Request, ctx: RouteContext<()>) -> Result<Respo
         .map(str::trim)
         .find_map(|part| part.strip_prefix(&format!("{SESSION_COOKIE}=")))
         .unwrap_or("");
+    // Reject empty and legacy predictable mfa:{user_id} cookies.
+    if pending.is_empty() || pending.starts_with("mfa:") {
+        return error_response(401, "UNAUTHORIZED", "MFA session missing.", false);
+    }
 
-    let Some(admin_id) = pending.strip_prefix("mfa:") else {
+    let token_hash = hash_session_token(pending);
+    #[derive(Deserialize)]
+    struct Challenge {
+        admin_user_id: String,
+        expires_at: String,
+    }
+    let challenge = db
+        .prepare("SELECT admin_user_id, expires_at FROM mfa_challenges WHERE token_hash = ?1")
+        .bind(&[token_hash.clone().into()])?
+        .first::<Challenge>(None)
+        .await?;
+    let Some(challenge) = challenge else {
         return error_response(401, "UNAUTHORIZED", "MFA session missing.", false);
     };
+    let exp = challenge.expires_at.parse::<i64>().unwrap_or(0);
+    if exp < now_ms() {
+        let _ = db
+            .prepare("DELETE FROM mfa_challenges WHERE token_hash = ?1")
+            .bind(&[token_hash.clone().into()])?
+            .run()
+            .await;
+        return error_response(401, "UNAUTHORIZED", "MFA session expired.", false);
+    }
 
     let user = db
         .prepare(
             "SELECT id, email, password_hash, status, mfa_enabled, mfa_secret
              FROM admin_users WHERE id = ?1",
         )
-        .bind(&[admin_id.into()])?
+        .bind(&[challenge.admin_user_id.into()])?
         .first::<AdminRow>(None)
         .await?
         .ok_or_else(|| Error::RustError("user missing".into()))?;
@@ -232,6 +273,11 @@ pub async fn mfa_verify(mut req: Request, ctx: RouteContext<()>) -> Result<Respo
     if !verify_totp(secret, body.code.trim(), now_secs).unwrap_or(false) {
         return error_response(401, "UNAUTHORIZED", "Invalid MFA code.", false);
     }
+    let _ = db
+        .prepare("DELETE FROM mfa_challenges WHERE token_hash = ?1")
+        .bind(&[token_hash.into()])?
+        .run()
+        .await;
     issue_session(&db, &user.id).await
 }
 

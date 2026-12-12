@@ -109,8 +109,9 @@ Separate process for staging, verifying, patching, rollback, and restart — not
 | 14 — C# / .NET SDK | Complete |
 | 15 — C++ SDK | Complete |
 | 16 — Updater and rollback | Complete |
-| 17 — Analytics, audit, operations | Current |
-| 18+ — Security audit through production | Not started |
+| 17 — Analytics, audit, operations | Complete |
+| 18 — Security audit | Current |
+| 19 — Production deployment | Not started |
 
 Module inventory: [MODULES.md](./MODULES.md).  
 See [CLOUDFLARE_COMPATIBILITY.md](./CLOUDFLARE_COMPATIBILITY.md) and [ADR/0001-platform-architecture.md](./ADR/0001-platform-architecture.md).
