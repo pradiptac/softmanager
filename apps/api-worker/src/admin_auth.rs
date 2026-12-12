@@ -99,8 +99,26 @@ async fn too_many_failures(db: &D1Database, email: &str) -> Result<bool> {
 
 pub async fn login(mut req: Request, ctx: RouteContext<()>) -> Result<Response> {
     let db = ctx.env.d1("DB")?;
-    let body: AdminLoginRequest = req.json().await?;
+    let body: AdminLoginRequest = match req.json().await {
+        Ok(b) => b,
+        Err(_) => {
+            return error_response(
+                400,
+                "VALIDATION_FAILED",
+                "Request body must include email and password.",
+                false,
+            );
+        }
+    };
     let email = body.email.trim().to_ascii_lowercase();
+    if email.is_empty() || body.password.is_empty() {
+        return error_response(
+            400,
+            "VALIDATION_FAILED",
+            "Request body must include email and password.",
+            false,
+        );
+    }
 
     if too_many_failures(&db, &email).await? {
         return error_response(429, "RATE_LIMITED", "Too many login attempts.", true);

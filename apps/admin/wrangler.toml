@@ -1,0 +1,10 @@
+# Cloudflare Pages project for the admin SPA (Phase 20).
+# Build locally or in CI, then deploy the `dist/` output.
+# Replace project name / account bindings in the Cloudflare dashboard as needed.
+name = "softmanager-admin"
+compatibility_date = "2026-03-11"
+pages_build_output_dir = "dist"
+
+# Staging and production are separate Pages projects (or the same project with
+# different production/preview branches). Do not bake production API URLs into
+# the default build — pass VITE_API_BASE_URL at build time.

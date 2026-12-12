@@ -24,4 +24,8 @@
 | `docs/` | Architecture, compatibility, deployment, security |
 | `.cursor/rules/` | Project rules for agents |
 | `.github/workflows/ci.yml` | Format, clippy, test, worker + admin builds |
+| `.github/workflows/deploy-admin.yml` | Manual Cloudflare Pages deploy (staging/production Environments) |
+| `apps/admin/wrangler.toml` | Pages project + `dist/` output |
+| `scripts/smoke-api.sh` | Repeatable PoC/dev API smoke |
+| `docs/ACCEPTANCE.md` | Guide §21 acceptance matrix (honest env status) |
 | `scripts/` | `check.sh`, `dev-api.sh`, `dev-admin.sh` |

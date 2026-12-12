@@ -83,4 +83,4 @@ Use with the development guide §21 final acceptance list. Check items only when
 
 ## Status note
 
-Phase 19 delivers the **documented, repeatable** deploy/recovery process and prod guards in code/config. Leaving checklist boxes unchecked is intentional until each item is verified on a real staging/production hostname.
+Phase 19 delivers the **documented, repeatable** deploy/recovery process and prod guards in code/config. Phase 20 adds Pages deploy scaffolding, smoke script, and an honest matrix in [ACCEPTANCE.md](./ACCEPTANCE.md). Leaving checklist boxes unchecked is intentional until each item is verified on a real staging/production hostname.

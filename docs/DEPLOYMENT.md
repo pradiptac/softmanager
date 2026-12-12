@@ -28,13 +28,19 @@ Configured in `apps/api-worker/wrangler.toml` as `[env.development]`, `[env.stag
    `npx wrangler d1 migrations apply <db-name> --env <env> --remote`
 6. Deploy:  
    `npx wrangler deploy --env <env>`
-7. Admin SPA (Cloudflare Pages or static host): build `apps/admin` with `VITE_API_BASE_URL` pointing at the Worker HTTPS URL / custom domain.
-8. Attach custom domain to Worker (production); TLS terminates at Cloudflare.
+7. Admin SPA (Cloudflare Pages):  
+   - `apps/admin/wrangler.toml` (`pages_build_output_dir = "dist"`)  
+   - Build with `VITE_API_BASE_URL` set to the Worker HTTPS URL  
+   - Deploy via GitHub Actions workflow **Deploy admin (Pages)** (`workflow_dispatch` → `staging` or `production`) or:  
+     `cd apps/admin && npm ci && VITE_API_BASE_URL=https://… npm run build && npx wrangler pages deploy dist --project-name <name>`
+8. Attach custom domain to Worker and Pages (production); TLS terminates at Cloudflare.
 
 ## CI/CD approval
 
 - Stacked PRs merge bottom-up after required checks (Rust, migrations, admin, C#, C++).
-- Production deploy should require a human approval gate (Cloudflare/GitHub Environment `production` with reviewers). This repository documents the gate; wire the GitHub Environment when the org enables it.
+- Create GitHub Environments `staging` and `production`. Require reviewers on `production`.
+- Store per-environment: secrets `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`; vars `VITE_API_BASE_URL`, `PAGES_PROJECT_NAME`.
+- Admin Pages deploy is **manual only** (`workflow_dispatch`); Worker deploy remains `wrangler deploy --env …` with the same human gate.
 - Do not auto-deploy `main` to production without approval.
 
 ## Smoke after deploy (must actually pass)
