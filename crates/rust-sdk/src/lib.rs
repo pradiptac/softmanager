@@ -1,7 +1,7 @@
 //! Softmanager Rust client SDK.
 //!
 //! Online activation/validation against `/api/v1`, plus offline Ed25519 lease checks.
-//! Update/download APIs arrive in later phases; modules are reserved for a stable path.
+//! Update check + download authorize are available (Phase 12); differential patches come later.
 
 mod client;
 mod device;
@@ -34,12 +34,6 @@ pub mod entitlements {
 }
 
 pub mod updates {
-    //! Placeholder until Phase 12–14 wire update discovery.
-    use crate::error::SdkError;
-
-    pub async fn check_not_implemented() -> Result<(), SdkError> {
-        Err(SdkError::Config(
-            "update check arrives in later phases".into(),
-        ))
-    }
+    //! Re-exports for update discovery helpers (full downloads in Phase 12).
+    pub use crate::SoftmanagerClient;
 }
