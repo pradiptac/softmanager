@@ -2,66 +2,79 @@
 
 Internal company platform for software licensing, device activation, entitlements, and update distribution.
 
-**Stack:** Rust on Cloudflare Workers · D1 · R2 · React admin (later) · Rust / C# / C++ SDKs
+**Stack:** Rust on Cloudflare Workers · D1 · R2 · React admin · Rust / C# / C++ SDKs (later)
 
 ## Phase status
 
 | Phase | Description | Status |
 | --- | --- | --- |
 | 0 | Cloudflare / Rust feasibility PoC | Complete (local + remote) |
+| 1 | Monorepo foundation | In progress on this branch |
+| 2+ | Schema → licensing → SDKs → production | Not started |
 
-**Live PoC:** https://softmanager-api-poc.technoware.workers.dev
-| 1+ | Foundation → production | Not started |
-
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/CLOUDFLARE_COMPATIBILITY.md](docs/CLOUDFLARE_COMPATIBILITY.md).
+**Live API Worker:** https://softmanager-api.technoware.workers.dev
 
 ## Prerequisites
 
-- Rust **≥ 1.91** (tested with 1.100.1)
-- `wasm32-unknown-unknown`: `rustup target add wasm32-unknown-unknown`
-- `worker-build`: `cargo install worker-build` (Linux needs `libssl-dev` and `pkg-config`)
-- Node.js 22+ and npm (for Wrangler)
+- Rust **≥ 1.91** (repo pins `1.100.1` via `rust-toolchain.toml`)
+- `rustup target add wasm32-unknown-unknown`
+- `cargo install worker-build` (Linux: `libssl-dev`, `pkg-config`)
+- Node.js **22+** and npm
+- Optional remote deploy: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` (Edit on Workers/D1/R2)
 
-## Quick start (Phase 0 PoC)
+## Exact setup commands
 
 ```bash
-# Native crypto tests
-cargo test -p crypto-core
+# Clone and enter
+git clone https://github.com/pradiptac/softmanager.git
+cd softmanager
 
-# Install Wrangler for the Worker
+# Rust workspace
+cargo test --workspace
+cargo clippy --workspace --all-targets -- -D warnings
+cargo fmt --all -- --check
+cargo build -p crypto-core --target wasm32-unknown-unknown
+
+# API Worker (Wasm bundle + local D1)
 cd apps/api-worker
-npm install
-
-# Local D1 migration + dev server
+npm ci
+worker-build --release
 npx wrangler d1 migrations apply softmanager-poc --local
 npx wrangler dev --local --port 8787
+# or: ../../scripts/dev-api.sh
+
+# Admin (separate terminal)
+cd apps/admin
+npm ci
+cp .env.example .env   # optional; defaults to http://127.0.0.1:8787
+npm run dev -- --host 127.0.0.1 --port 5173
+# or: ../../scripts/dev-admin.sh
+
+# Full check (fmt, clippy, tests, worker, admin)
+./scripts/check.sh
 ```
 
-Exercise:
+Exercise API: `GET /health`, `/poc/d1`, `/poc/r2`, `/poc/crypto`.
 
-- `GET http://127.0.0.1:8787/health`
-- `GET http://127.0.0.1:8787/poc/d1`
-- `GET http://127.0.0.1:8787/poc/r2`
-- `GET http://127.0.0.1:8787/poc/crypto`
-
-Rebuild the Worker Wasm bundle:
-
-```bash
-cd apps/api-worker
-worker-build --release
-```
-
-## Repository layout (Phase 0)
+## Repository layout
 
 ```text
-apps/api-worker/     Rust Cloudflare Worker PoC
-crates/crypto-core/  Portable Ed25519 + SHA-256
-database/migrations/ D1 SQL (PoC table only)
-docs/                Architecture, compatibility, ADRs
+apps/api-worker/     Cloudflare Worker (Rust)
+apps/admin/          React + TypeScript admin (Vite)
+crates/              Portable domain / crypto / future engines
+database/migrations/ D1 SQL
+docs/                Architecture and ops docs
+scripts/             Local check and dev helpers
+.github/workflows/   CI
+.cursor/rules/       Agent project rules
 ```
+
+See [docs/MODULES.md](docs/MODULES.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## Environments
+
+Local · development · staging · production — separate D1, R2, Worker secrets, and signing keys. Details: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ## Secrets
 
-Never commit API tokens, private signing keys, or `.dev.vars`. See `.env.example` and `apps/api-worker/.dev.vars.example`.
-
-Remote deploy uses `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` as Cloud Agent / CI secrets (never commit them). The token needs **Edit** on Workers Scripts, D1, and R2.
+Never commit API tokens, private signing keys, or `.dev.vars` / `.env`. Use `.env.example` and `apps/*/.dev.vars.example` / `.env.example` only.

@@ -1,0 +1,11 @@
+---
+description: Softmanager architecture boundaries
+alwaysApply: true
+---
+
+- Keep business logic in `crates/*`, independent of Cloudflare Workers HTTP handlers and storage bindings.
+- `apps/api-worker` adapts HTTP ↔ domain only; do not put licensing rules in route handlers.
+- Use `api-contracts` as the shared request/response source of truth.
+- Avoid circular crate dependencies.
+- Record material decisions under `docs/ADR/`.
+- Do not invent Cloudflare capabilities; verify against current docs.

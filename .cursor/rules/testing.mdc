@@ -1,0 +1,9 @@
+---
+description: Softmanager testing expectations
+alwaysApply: true
+---
+
+- Add tests for licensing, crypto, update, and authorization logic as those modules land.
+- Cover failure paths and concurrency for activation seat limits.
+- Do not disable tests to obtain a green build; report skips explicitly.
+- Prefer `scripts/check.sh` before marking a phase complete.

@@ -1,0 +1,17 @@
+# Modules created through Phase 1
+
+| Path | Role |
+| --- | --- |
+| `apps/api-worker` | Cloudflare Worker HTTP edge (Rust/WASM) |
+| `apps/admin` | React + TypeScript admin scaffold (Vite) |
+| `crates/crypto-core` | Ed25519 + SHA-256 + CSPRNG |
+| `crates/domain` | Shared identifiers / status vocabulary |
+| `crates/api-contracts` | Shared API envelopes (`/api/v1` grows in Phase 3) |
+| `crates/licensing-core` | Licensing engine boundary (stub until Phase 6) |
+| `crates/entitlement-core` | Entitlement evaluation boundary (stub until Phases 6–7) |
+| `crates/update-core` | Update/manifest boundary (stub until Phases 12–14) |
+| `database/migrations` | D1 SQL migrations |
+| `docs/` | Architecture, compatibility, deployment, security |
+| `.cursor/rules/` | Project rules for agents |
+| `.github/workflows/ci.yml` | Format, clippy, test, worker + admin builds |
+| `scripts/` | `check.sh`, `dev-api.sh`, `dev-admin.sh` |

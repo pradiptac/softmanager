@@ -1,17 +1,12 @@
-//! Phase 0 API Worker proof of concept.
+//! API Worker HTTP edge.
 //!
-//! Demonstrates HTTP routing, D1, R2, CSPRNG, and Ed25519 without licensing logic.
+//! Phase 0–1: health + D1/R2/crypto feasibility routes.
+//! Business logic stays in `crates/*`; handlers only adapt HTTP ↔ domain.
 
+use api_contracts::HealthResponse;
 use crypto_core::{sha256_hex, verify, KeyPair};
 use serde::Serialize;
 use worker::*;
-
-#[derive(Serialize)]
-struct HealthResponse {
-    status: &'static str,
-    service: &'static str,
-    phase: &'static str,
-}
 
 #[derive(Serialize)]
 struct D1Response {
@@ -43,9 +38,9 @@ async fn fetch(req: Request, env: Env, _ctx: Context) -> Result<Response> {
     Router::new()
         .get_async("/health", |_req, _ctx| async move {
             Response::from_json(&HealthResponse {
-                status: "ok",
-                service: "softmanager-api-poc",
-                phase: "0",
+                status: "ok".into(),
+                service: "softmanager-api".into(),
+                phase: "1".into(),
             })
         })
         .get_async("/poc/d1", |_req, ctx| async move {
@@ -129,7 +124,7 @@ async fn fetch(req: Request, env: Env, _ctx: Context) -> Result<Response> {
         })
         .get_async("/", |_req, _ctx| async move {
             Response::ok(
-                "softmanager Phase 0 PoC — try /health, /poc/d1, /poc/r2, /poc/crypto",
+                "softmanager API — try /health, /poc/d1, /poc/r2, /poc/crypto",
             )
         })
         .run(req, env)

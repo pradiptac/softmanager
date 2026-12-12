@@ -2,13 +2,23 @@
 resolver = "2"
 members = [
     "apps/api-worker",
+    "crates/api-contracts",
     "crates/crypto-core",
+    "crates/domain",
+    "crates/entitlement-core",
+    "crates/licensing-core",
+    "crates/update-core",
 ]
 
 [workspace.package]
 edition = "2021"
 license = "UNLICENSED"
 publish = false
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
 
 [profile.release]
 lto = true

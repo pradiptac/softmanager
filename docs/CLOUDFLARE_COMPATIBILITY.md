@@ -2,7 +2,7 @@
 
 **Date:** 2026-03-11  
 **Environment:** Cloud Agent VM (local Wrangler/Miniflare)  
-**Remote Cloudflare deploy:** Complete — Worker live at `https://softmanager-api-poc.technoware.workers.dev` (D1 `softmanager-poc`, R2 `softmanager-poc-artifacts`).
+**Remote Cloudflare deploy:** Complete — Worker live at `https://softmanager-api.technoware.workers.dev` (D1 `softmanager-poc`, R2 `softmanager-poc-artifacts`). Phase 0 PoC also existed as `softmanager-api-poc`.
 
 ## Toolchain verified
 

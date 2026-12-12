@@ -1,0 +1,11 @@
+[package]
+name = "licensing-core"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Portable licensing engine (Phase 6). Binding-free."
+
+[dependencies]
+domain = { path = "../domain" }
+thiserror = { workspace = true }

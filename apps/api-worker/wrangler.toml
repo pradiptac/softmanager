@@ -1,4 +1,4 @@
-name = "softmanager-api-poc"
+name = "softmanager-api"
 main = "build/worker/shim.mjs"
 compatibility_date = "2026-03-11"
 workers_dev = true
@@ -6,6 +6,7 @@ workers_dev = true
 [build]
 command = "worker-build --release"
 
+# Default / local (also used when no --env is passed)
 [[d1_databases]]
 binding = "DB"
 database_name = "softmanager-poc"
@@ -15,3 +16,50 @@ migrations_dir = "../../database/migrations"
 [[r2_buckets]]
 binding = "ARTIFACTS"
 bucket_name = "softmanager-poc-artifacts"
+
+# ---------------------------------------------------------------------------
+# Explicit environments — separate D1 / R2 / secrets / signing keys per env.
+# Replace placeholder IDs before deploying staging/production.
+# ---------------------------------------------------------------------------
+
+[env.development]
+name = "softmanager-api-dev"
+workers_dev = true
+
+[[env.development.d1_databases]]
+binding = "DB"
+database_name = "softmanager-poc"
+database_id = "71e83519-d152-4206-9d8c-52ecf13cc83f"
+migrations_dir = "../../database/migrations"
+
+[[env.development.r2_buckets]]
+binding = "ARTIFACTS"
+bucket_name = "softmanager-poc-artifacts"
+
+[env.staging]
+name = "softmanager-api-staging"
+workers_dev = true
+
+[[env.staging.d1_databases]]
+binding = "DB"
+database_name = "softmanager-staging"
+database_id = "00000000-0000-0000-0000-000000000002"
+migrations_dir = "../../database/migrations"
+
+[[env.staging.r2_buckets]]
+binding = "ARTIFACTS"
+bucket_name = "softmanager-staging-artifacts"
+
+[env.production]
+name = "softmanager-api-prod"
+workers_dev = false
+
+[[env.production.d1_databases]]
+binding = "DB"
+database_name = "softmanager-prod"
+database_id = "00000000-0000-0000-0000-000000000003"
+migrations_dir = "../../database/migrations"
+
+[[env.production.r2_buckets]]
+binding = "ARTIFACTS"
+bucket_name = "softmanager-prod-artifacts"

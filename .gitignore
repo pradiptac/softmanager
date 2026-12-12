@@ -7,6 +7,7 @@ Cargo.lock.bak
 node_modules/
 .npm/
 **/build/
+**/dist/
 **/.wrangler/
 **/.mf/
 .dev.vars
@@ -17,6 +18,7 @@ node_modules/
 .env
 .env.*
 !.env.example
+!**/.env.example
 *.pem
 *.key
 !*.key.example
