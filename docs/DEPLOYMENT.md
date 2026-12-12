@@ -58,7 +58,10 @@ Staging and production D1/R2 are provisioned, migrations 0001–0008 applied, di
 
 | Surface | URL |
 | --- | --- |
-| API staging | https://softmanager-api-staging.technoware.workers.dev |
-| API production | https://softmanager-api-prod.technoware.workers.dev |
-| Admin staging | https://softmanager-admin-staging.pages.dev |
-| Admin production | https://softmanager-admin-prod.pages.dev |
+| API production | https://api.iotware.store (`workers_dev=false`) |
+| API staging | https://api-staging.iotware.store |
+| Admin production | https://admin.iotware.store |
+| Admin staging | https://admin-staging.iotware.store |
+| Legacy workers.dev / pages.dev | Still exist for staging/PoC; prefer `*.iotware.store` |
+
+Custom domains are Cloudflare Worker custom hostnames on zone `iotware.store`. Admin is served via Worker Assets (`softmanager-admin-*-assets`) so domains can be attached without Zone DNS Edit on the API token.

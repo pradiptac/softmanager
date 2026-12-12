@@ -42,7 +42,7 @@ workers_dev = true
 # Never set ALLOW_POC_ROUTES on staging.
 
 [env.staging.vars]
-ALLOWED_ORIGINS = "https://softmanager-admin-staging.pages.dev"
+ALLOWED_ORIGINS = "https://admin-staging.iotware.store,https://softmanager-admin-staging.pages.dev"
 
 [[env.staging.d1_databases]]
 binding = "DB"
@@ -56,12 +56,11 @@ bucket_name = "softmanager-staging-artifacts"
 
 [env.production]
 name = "softmanager-api-prod"
-# workers_dev left true until a custom domain is attached; set false after HTTPS domain cutover.
-workers_dev = true
+workers_dev = false
 
 [env.production.vars]
 REQUIRE_ADMIN_MFA = "1"
-ALLOWED_ORIGINS = "https://softmanager-admin-prod.pages.dev"
+ALLOWED_ORIGINS = "https://admin.iotware.store,https://softmanager-admin-prod.pages.dev"
 # Never set ALLOW_POC_ROUTES in production.
 
 [[env.production.d1_databases]]

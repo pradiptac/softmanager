@@ -1,0 +1,8 @@
+# Production admin SPA served as Worker Assets (custom domain via Workers domains API).
+name = "softmanager-admin-prod-assets"
+compatibility_date = "2026-03-11"
+workers_dev = true
+
+[assets]
+directory = "./dist"
+not_found_handling = "single-page-application"

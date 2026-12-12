@@ -9,7 +9,7 @@ Use with the development guide §21 final acceptance list. Check items only when
 - [x] Distinct secrets per env (pepper, lease seed; R2 S3 keys optional)
 - [x] `ALLOW_POC_ROUTES` unset in staging/prod
 - [x] `REQUIRE_ADMIN_MFA=1` on production
-- [x] `ALLOWED_ORIGINS` set to production admin HTTPS origin (`https://softmanager-admin-prod.pages.dev`; update when custom domain is attached)
+- [x] `ALLOWED_ORIGINS` set to production admin HTTPS origin (`https://admin.iotware.store`)
 
 ## Security
 

@@ -7,12 +7,12 @@ Honest status after staging/production Worker cutover (2026-12-12). Production s
 | Env | API host | Smoke |
 | --- | --- | --- |
 | PoC / development | `https://softmanager-api.technoware.workers.dev` | Redeployed stack tip; `/health` phase `20` after redeploy |
-| Staging | `https://softmanager-api-staging.technoware.workers.dev` | **Passed** `./scripts/smoke-api.sh` (health 200, poc 404, me 401, keys 200, empty login 400) |
-| Production | `https://softmanager-api-prod.technoware.workers.dev` | **Passed** same smoke; `REQUIRE_ADMIN_MFA=1` set; `workers_dev` still true until custom domain |
-| Admin staging | `https://softmanager-admin-staging.pages.dev` | Deployed; API CORS allowlisted |
-| Admin production | `https://softmanager-admin-prod.pages.dev` | Deployed; API CORS allowlisted |
+| Staging | `https://api-staging.iotware.store` | **Passed** health/CORS on custom domain |
+| Production | `https://api.iotware.store` | **Passed**; `REQUIRE_ADMIN_MFA=1`; `workers_dev=false` |
+| Admin staging | `https://admin-staging.iotware.store` | Worker Assets; CORS allowlisted |
+| Admin production | `https://admin.iotware.store` | Worker Assets; CORS allowlisted (preflight verified) |
 
-Distinct `LICENSE_KEY_PEPPER` / `LEASE_SIGNING_SEED` per env. `ALLOW_POC_ROUTES` unset on staging/prod. `ALLOWED_ORIGINS` points at the Pages project origins above.
+Distinct `LICENSE_KEY_PEPPER` / `LEASE_SIGNING_SEED` per env. `ALLOW_POC_ROUTES` unset on staging/prod.
 
 ## Platform
 
@@ -42,7 +42,6 @@ Implemented in prior phases; CI green on stack. Full product workflows need seed
 
 ## Remaining human steps
 
-1. Create GitHub Environments `staging` / `production` with reviewers; add Cloudflare token secrets + `VITE_API_BASE_URL` for CI deploys.
-2. Attach custom domains for API + admin; set production `workers_dev = false`; update `ALLOWED_ORIGINS` / rebuild Pages with the new API URL.
-3. Seed/create privileged admins with MFA enrolled (no shared seed password in prod).
-4. Optional: import export into a fresh D1 to time full RTO.
+1. Create GitHub Environments `staging` / `production` with reviewers; add Cloudflare token secrets + `VITE_API_BASE_URL=https://api.iotware.store` (prod) for CI deploys.
+2. Seed/create privileged admins with MFA enrolled (no shared seed password in prod).
+3. Optional: import export into a fresh D1 to time full RTO.

@@ -13,6 +13,7 @@ npm run build
 
 `VITE_API_BASE_URL` defaults to `http://127.0.0.1:8787`.
 
-## Cloudflare Pages
+## Deploy
 
-`wrangler.toml` points `pages_build_output_dir` at `dist/`. Production/staging builds must set `VITE_API_BASE_URL` to the matching Worker origin. Prefer the **Deploy admin (Pages)** GitHub Action (`workflow_dispatch`) once Environments and Cloudflare secrets are configured — see [DEPLOYMENT.md](../../docs/DEPLOYMENT.md).
+- **Custom domains (preferred):** Worker Assets configs `wrangler.prod.toml` / `wrangler.staging.toml` → `admin.iotware.store` / `admin-staging.iotware.store`. Build with matching `VITE_API_BASE_URL` (`https://api.iotware.store` or `https://api-staging.iotware.store`).
+- **Pages fallback:** `wrangler.toml` (`pages_build_output_dir = dist/`) and the **Deploy admin (Pages)** GitHub Action — see [DEPLOYMENT.md](../../docs/DEPLOYMENT.md).
