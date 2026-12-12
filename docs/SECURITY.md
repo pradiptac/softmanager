@@ -38,6 +38,8 @@ Activation (Phase 7): failed attempts are rate-limited by device fingerprint has
 
 Leases (Phase 8): Ed25519 over canonical JSON; private seed only in `LEASE_SIGNING_SEED`. See [LEASES.md](./LEASES.md) for threat model and rotation.
 
-## Current PoC surface
+## PoC surface (Phase 18)
 
-`/poc/*` routes exist for Phase 0 feasibility only and will be removed or gated before production acceptance.
+`/poc/*` routes are **disabled by default**. Set Worker var/secret `ALLOW_POC_ROUTES=1` only in throwaway environments. See [SECURITY_AUDIT_PHASE18.md](./SECURITY_AUDIT_PHASE18.md).
+
+MFA challenges use opaque cookies hashed in `mfa_challenges` (never `mfa:{user_id}`).

@@ -21,6 +21,18 @@ use crypto_core::{sha256_hex, verify, KeyPair};
 use serde::Serialize;
 use worker::*;
 
+fn poc_enabled(env: &Env) -> bool {
+    env.var("ALLOW_POC_ROUTES")
+        .ok()
+        .map(|v| v.to_string() == "1")
+        .or_else(|| {
+            env.secret("ALLOW_POC_ROUTES")
+                .ok()
+                .map(|v| v.to_string() == "1")
+        })
+        .unwrap_or(false)
+}
+
 #[derive(Serialize)]
 struct D1Response {
     key: String,
@@ -53,7 +65,7 @@ async fn fetch(req: Request, env: Env, _ctx: Context) -> Result<Response> {
             Response::from_json(&HealthResponse {
                 status: "ok".into(),
                 service: "softmanager-api".into(),
-                phase: "17".into(),
+                phase: "18".into(),
             })
         })
         .post_async("/api/v1/admin/auth/login", admin_auth::login)
@@ -163,7 +175,11 @@ async fn fetch(req: Request, env: Env, _ctx: Context) -> Result<Response> {
             "/api/v1/admin/releases/:id/rollback",
             admin_releases::rollback_release,
         )
-        .get_async("/poc/d1", |_req, ctx| async move {
+        .get_async("/poc/d1", |req, ctx| async move {
+            if !poc_enabled(&ctx.env) {
+                return Response::error("not found", 404);
+            }
+            let _ = req;
             let db = ctx.env.d1("DB")?;
             let now = format!("{}", Date::now().as_millis());
             let key = "phase0";
@@ -190,7 +206,11 @@ async fn fetch(req: Request, env: Env, _ctx: Context) -> Result<Response> {
                 updated_at: row.updated_at,
             })
         })
-        .get_async("/poc/r2", |_req, ctx| async move {
+        .get_async("/poc/r2", |req, ctx| async move {
+            if !poc_enabled(&ctx.env) {
+                return Response::error("not found", 404);
+            }
+            let _ = req;
             let bucket = ctx.env.bucket("ARTIFACTS")?;
             let object_key = "poc/phase0.txt";
             let payload = b"softmanager-phase0-r2-object";
@@ -223,7 +243,11 @@ async fn fetch(req: Request, env: Env, _ctx: Context) -> Result<Response> {
                 body: text,
             })
         })
-        .get_async("/poc/crypto", |_req, _ctx| async move {
+        .get_async("/poc/crypto", |req, ctx| async move {
+            if !poc_enabled(&ctx.env) {
+                return Response::error("not found", 404);
+            }
+            let _ = (req, ctx);
             let kp = KeyPair::generate();
             let message = b"phase-0-ed25519-poc";
             let signature = kp.sign(message);
@@ -243,9 +267,7 @@ async fn fetch(req: Request, env: Env, _ctx: Context) -> Result<Response> {
             })
         })
         .get_async("/", |_req, _ctx| async move {
-            Response::ok(
-                "softmanager API — try /health, /poc/d1, /poc/r2, /poc/crypto",
-            )
+            Response::ok("softmanager API — try /health")
         })
         .run(req, env)
         .await
