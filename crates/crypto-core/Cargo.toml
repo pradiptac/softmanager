@@ -10,6 +10,7 @@ description = "Portable Ed25519 + SHA-256 primitives for the licensing platform"
 ed25519-dalek = { version = "2.2", default-features = false, features = ["std", "rand_core", "zeroize"] }
 getrandom = "0.2"
 hex = "0.4"
+hmac = "0.12"
 rand_core = { version = "0.6", features = ["getrandom"] }
 serde_json = { workspace = true }
 sha2 = "0.10"

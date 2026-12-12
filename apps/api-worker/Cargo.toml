@@ -15,6 +15,7 @@ auth-core = { path = "../../crates/auth-core" }
 crypto-core = { path = "../../crates/crypto-core" }
 domain = { path = "../../crates/domain" }
 licensing-core = { path = "../../crates/licensing-core" }
+update-core = { path = "../../crates/update-core" }
 hex = "0.4"
 serde = { workspace = true }
 serde_json = { workspace = true }

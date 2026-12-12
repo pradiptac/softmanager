@@ -9,6 +9,7 @@ mod admin_auth;
 mod admin_catalog;
 mod admin_licenses;
 mod admin_signing_keys;
+mod admin_uploads;
 mod client_licenses;
 mod lease_signing;
 
@@ -49,7 +50,7 @@ async fn fetch(req: Request, env: Env, _ctx: Context) -> Result<Response> {
             Response::from_json(&HealthResponse {
                 status: "ok".into(),
                 service: "softmanager-api".into(),
-                phase: "8".into(),
+                phase: "10".into(),
             })
         })
         .post_async("/api/v1/admin/auth/login", admin_auth::login)
@@ -102,6 +103,16 @@ async fn fetch(req: Request, env: Env, _ctx: Context) -> Result<Response> {
         .post_async(
             "/api/v1/admin/signing-keys/:key_id/retire",
             admin_signing_keys::retire_key,
+        )
+        .get_async("/api/v1/admin/uploads", admin_uploads::list_uploads)
+        .post_async("/api/v1/admin/uploads/authorize", admin_uploads::authorize_upload)
+        .put_async(
+            "/api/v1/admin/uploads/:id/content",
+            admin_uploads::put_upload_content,
+        )
+        .post_async(
+            "/api/v1/admin/uploads/:id/complete",
+            admin_uploads::complete_upload,
         )
         .get_async("/poc/d1", |_req, ctx| async move {
             let db = ctx.env.d1("DB")?;

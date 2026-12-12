@@ -13,7 +13,7 @@
 | `crates/sdk-conformance` | Shared vector conformance tests |
 | `crates/licensing-core` | Portable licensing engine: keys, status, activation seats, lease sign/verify |
 | `crates/entitlement-core` | Usage vs update entitlement evaluation |
-| `crates/update-core` | Update/manifest boundary (stub until Phases 12–14) |
+| `crates/update-core` | Artifact upload rules + update/manifest boundary (Phase 10+) |
 | `database/migrations` | D1 SQL migrations (`0001` PoC, `0002` core schema) |
 | `database/seeds/dev_seed.sql` | Fake development seed data only |
 | `scripts/test-migrations.sh` | Clean local migrate + FK/unique constraint checks |
