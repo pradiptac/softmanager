@@ -20,6 +20,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     highlights: [
       'Cartapel-style sidebar: filter, icons, foldable groups, rail collapse',
       'Cartapel-style resource tables with toolbar, badges, and pagination',
+      'System pages: Server health, Storage usage, Data I/O',
       'Password change and forgot/reset flows',
       'SDK ZIP downloads (Rust, Go, C#, C++)',
       'Help guides for integration and admin panel use',

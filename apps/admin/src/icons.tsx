@@ -264,3 +264,40 @@ export function IconChevronDown(p: IconProps) {
     </svg>
   )
 }
+
+export function IconServer(p: IconProps) {
+  return (
+    <svg {...base(p)}>
+      <rect x="3" y="4" width="18" height="6" rx="1.5" />
+      <rect x="3" y="14" width="18" height="6" rx="1.5" />
+      <path d="M7 7h.01M7 17h.01M11 7h2M11 17h2" />
+    </svg>
+  )
+}
+
+export function IconStorage(p: IconProps) {
+  return (
+    <svg {...base(p)}>
+      <ellipse cx="12" cy="6" rx="8" ry="3" />
+      <path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6" />
+    </svg>
+  )
+}
+
+export function IconIo(p: IconProps) {
+  return (
+    <svg {...base(p)}>
+      <path d="M7 7h10M7 17h10M12 3v4M12 17v4M5 12h14" />
+      <path d="m9 5 3-2 3 2M9 19l3 2 3-2" />
+    </svg>
+  )
+}
+
+export function IconSystem(p: IconProps) {
+  return (
+    <svg {...base(p)}>
+      <circle cx="12" cy="12" r="3" />
+      <path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1" />
+    </svg>
+  )
+}

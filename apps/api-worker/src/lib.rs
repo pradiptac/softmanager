@@ -6,6 +6,7 @@
 
 mod admin_activations;
 mod admin_analytics;
+mod admin_system;
 mod admin_auth;
 mod admin_catalog;
 mod admin_licenses;
@@ -143,6 +144,10 @@ async fn fetch(req: Request, env: Env, _ctx: Context) -> Result<Response> {
         .get_async(
             "/api/v1/admin/analytics/summary",
             admin_analytics::analytics_summary,
+        )
+        .get_async(
+            "/api/v1/admin/system/status",
+            admin_system::system_status,
         )
         .get_async("/api/v1/admin/audit", admin_analytics::list_audit)
         .get_async("/api/v1/admin/audit/export", admin_analytics::export_audit)

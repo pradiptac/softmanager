@@ -74,4 +74,60 @@ export type AuditItem = {
   request_id?: string
 }
 
+export type SystemSuggestion = {
+  severity: 'good' | 'info' | 'warn' | 'critical' | string
+  title: string
+  detail: string
+}
+
+export type SystemCountRow = { label: string; count: number }
+
+export type SystemServerInfo = {
+  status: string
+  service: string
+  version: string
+  phase: string
+  worker_name: string
+  runtime: string
+  region_hint: string
+  require_admin_mfa: boolean
+  password_reset_return_token: boolean
+  d1_bound: boolean
+  r2_bound: boolean
+  checked_at_ms: number
+  suggestions: SystemSuggestion[]
+}
+
+export type SystemStorageInfo = {
+  uploads_total: number
+  uploads_by_status: SystemCountRow[]
+  bytes_verified: number
+  bytes_pending: number
+  bytes_failed: number
+  object_keys: number
+  releases_with_files: number
+  notes: string[]
+  suggestions: SystemSuggestion[]
+}
+
+export type SystemIoInfo = {
+  window: string
+  validations_ok: number
+  validations_failed: number
+  download_authorizations: number
+  update_results: number
+  audit_events: number
+  activation_attempts: number
+  uploads_completed: number
+  license_events: number
+  notes: string[]
+  suggestions: SystemSuggestion[]
+}
+
+export type SystemStatus = {
+  server: SystemServerInfo
+  storage: SystemStorageInfo
+  io: SystemIoInfo
+}
+
 export const API_BASE = import.meta.env.VITE_API_BASE_URL ?? 'http://127.0.0.1:8787'

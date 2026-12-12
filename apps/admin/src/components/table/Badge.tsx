@@ -21,8 +21,9 @@ export function Badge({
 
 export function statusTone(status: string): keyof typeof TONE {
   const s = status.toLowerCase()
-  if (['active', 'published', 'verified', 'ok', 'enabled'].includes(s)) return 'good'
-  if (['draft', 'pending', 'trial', 'suspended'].includes(s)) return 'warn'
+  if (['active', 'published', 'verified', 'ok', 'enabled', 'good'].includes(s)) return 'good'
+  if (['draft', 'pending', 'trial', 'suspended', 'warn', 'warning', 'info'].includes(s))
+    return s === 'info' ? 'muted' : 'warn'
   if (['revoked', 'disabled', 'failed', 'critical', 'inactive'].includes(s)) return 'critical'
   if (['pro', 'stable'].includes(s)) return 'accent'
   return 'default'

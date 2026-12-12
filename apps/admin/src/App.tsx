@@ -19,6 +19,9 @@ import { ReleasesPage } from './pages/Releases'
 import { ResetPasswordPage } from './pages/ResetPassword'
 import { SdksPage } from './pages/Sdks'
 import { SigningKeysPage } from './pages/SigningKeys'
+import { SystemDataIoPage } from './pages/SystemDataIo'
+import { SystemServerPage } from './pages/SystemServer'
+import { SystemStoragePage } from './pages/SystemStorage'
 import { UploadsPage } from './pages/Uploads'
 import './styles.css'
 
@@ -46,6 +49,9 @@ export default function App() {
             <Route path="releases" element={<ReleasesPage />} />
             <Route path="signing-keys" element={<SigningKeysPage />} />
             <Route path="sdks" element={<SdksPage />} />
+            <Route path="system/server" element={<SystemServerPage />} />
+            <Route path="system/storage" element={<SystemStoragePage />} />
+            <Route path="system/data-io" element={<SystemDataIoPage />} />
             <Route path="audit" element={<AuditPage />} />
             <Route path="help" element={<HelpHomePage />} />
             <Route path="help/integration" element={<HelpIntegrationPage />} />
