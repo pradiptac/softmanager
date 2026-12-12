@@ -1,6 +1,6 @@
 # Production readiness checklist
 
-Use with the guide’s final acceptance list. Check items only when verified.
+Use with the development guide §21 final acceptance list. Check items only when verified on the target environment (staging or production). PoC smoke alone does not satisfy production rows.
 
 ## Environment separation
 
@@ -15,7 +15,7 @@ Use with the guide’s final acceptance list. Check items only when verified.
 
 - [ ] Phase 18 high findings fixed (PoC gate, MFA challenges)
 - [ ] No unresolved Critical/High in [SECURITY_AUDIT_PHASE18.md](./SECURITY_AUDIT_PHASE18.md)
-- [ ] Privileged admins have MFA enabled
+- [ ] Privileged admins have MFA enrolled
 - [ ] Dev seed password not used in production
 - [ ] Custom domain + HTTPS on API and admin
 - [ ] R2 bucket private; CORS limited to admin origin
@@ -28,6 +28,59 @@ Use with the guide’s final acceptance list. Check items only when verified.
 - [ ] Backup export tested; [BACKUP_RECOVERY.md](./BACKUP_RECOVERY.md) restore drill on staging
 - [ ] GitHub/Cloudflare production approval gate enabled
 
-## Product acceptance (from guide)
+## Platform (guide §21)
 
-Platform, licensing, updates, SDKs, and operations checkboxes in the development guide §21 — verify against staging/prod, not only PoC.
+- [ ] Multiple products can be managed
+- [ ] Products have independent configurations
+- [ ] Customers can own multiple licenses
+- [ ] Admin roles and permissions work
+- [ ] MFA is enabled for privileged administrators
+
+## Licensing
+
+- [ ] License keys are securely generated
+- [ ] Plaintext keys are not stored
+- [ ] Perpetual and subscription models work
+- [ ] Trial licensing works
+- [ ] Update entitlement is separate
+- [ ] Activation limits are concurrency-safe
+- [ ] Suspension and revocation work
+- [ ] Offline leases work
+- [ ] Key rotation works
+
+## Updates
+
+- [ ] Full installers work
+- [ ] Differential patches work
+- [ ] Patch base compatibility is checked
+- [ ] Signed manifests are verified
+- [ ] SHA-256 is checked
+- [ ] Publisher signatures are checked where applicable
+- [ ] Downloads are direct from R2
+- [ ] Short-lived authorization works
+- [ ] Rollback works
+- [ ] Full installer fallback works
+
+## SDKs
+
+- [ ] Rust SDK passes conformance tests
+- [ ] C# SDK passes conformance tests
+- [ ] C++ SDK passes conformance tests
+- [ ] Shared test vectors are used
+- [ ] Offline validation works consistently
+- [ ] API compatibility is documented
+
+## Operations (guide §21)
+
+- [ ] D1 migrations are repeatable
+- [ ] R2 artifacts are immutable after publication
+- [ ] Logs do not expose secrets
+- [ ] Quota monitoring exists
+- [ ] Backups are tested
+- [ ] Recovery procedure is documented
+- [ ] Production/staging secrets are separated
+- [ ] Security findings are resolved
+
+## Status note
+
+Phase 19 delivers the **documented, repeatable** deploy/recovery process and prod guards in code/config. Leaving checklist boxes unchecked is intentional until each item is verified on a real staging/production hostname.
