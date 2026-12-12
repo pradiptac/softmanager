@@ -12,8 +12,9 @@ Internal company platform for software licensing, device activation, entitlement
 | 1 | Monorepo foundation | Complete (PR stack) |
 | 2 | Database schema & migrations | Complete (PR stack) |
 | 3 | API contracts / OpenAPI | Complete (PR stack) |
-| 4 | Admin authentication & RBAC | In progress on this branch |
-| 5+ | Products/customers → licensing → SDKs | Not started |
+| 4 | Admin authentication & RBAC | Complete (PR stack) |
+| 5 | Product & customer management | In progress on this branch |
+| 6+ | Licensing engine → SDKs → production | Not started |
 
 **Live API Worker:** https://softmanager-api.technoware.workers.dev
 

@@ -18,6 +18,7 @@ dependencies = [
  "api-contracts",
  "auth-core",
  "crypto-core",
+ "domain",
  "hex",
  "serde",
  "serde_json",
