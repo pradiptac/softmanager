@@ -89,11 +89,14 @@ struct LicenseRow {
     updated_at: String,
 }
 
-const LICENSE_SELECT: &str =
-    "SELECT id, license_key_hint, customer_id, product_id, license_plan_id,
+const LICENSE_GET: &str = "SELECT id, license_key_hint, customer_id, product_id, license_plan_id,
         license_type, status, activation_limit, user_limit, grace_days,
         starts_at, expires_at, created_at, updated_at
-     FROM licenses";
+     FROM licenses WHERE id = ?1";
+const LICENSE_LIST: &str = "SELECT id, license_key_hint, customer_id, product_id, license_plan_id,
+        license_type, status, activation_limit, user_limit, grace_days,
+        starts_at, expires_at, created_at, updated_at
+     FROM licenses ORDER BY created_at DESC LIMIT ?1 OFFSET ?2";
 
 fn to_response(r: LicenseRow) -> LicenseResponse {
     LicenseResponse {
@@ -119,7 +122,7 @@ fn to_response(r: LicenseRow) -> LicenseResponse {
 
 async fn respond_license(db: &D1Database, id: &str) -> Result<Response> {
     let row = db
-        .prepare(&format!("{LICENSE_SELECT} WHERE id = ?1"))
+        .prepare(LICENSE_GET)
         .bind(&[id.into()])?
         .first::<LicenseRow>(None)
         .await?;
@@ -220,9 +223,7 @@ pub async fn list_licenses(req: Request, ctx: RouteContext<()>) -> Result<Respon
         .unwrap_or(0);
 
     let rows = db
-        .prepare(&format!(
-            "{LICENSE_SELECT} ORDER BY created_at DESC LIMIT ?1 OFFSET ?2"
-        ))
+        .prepare(LICENSE_LIST)
         .bind(&[(limit as f64).into(), (offset as f64).into()])?
         .all()
         .await?
@@ -244,7 +245,7 @@ pub async fn get_license(req: Request, ctx: RouteContext<()>) -> Result<Response
     }
     let id = ctx.param("id").cloned().unwrap_or_default();
     let row = db
-        .prepare(&format!("{LICENSE_SELECT} WHERE id = ?1"))
+        .prepare(LICENSE_GET)
         .bind(&[id.into()])?
         .first::<LicenseRow>(None)
         .await?;
@@ -478,7 +479,7 @@ async fn transition_license(
     };
     let id = ctx.param("id").cloned().unwrap_or_default();
     let row = db
-        .prepare(&format!("{LICENSE_SELECT} WHERE id = ?1"))
+        .prepare(LICENSE_GET)
         .bind(&[id.clone().into()])?
         .first::<LicenseRow>(None)
         .await?;
@@ -552,7 +553,7 @@ pub async fn renew_license(mut req: Request, ctx: RouteContext<()>) -> Result<Re
     });
 
     let row = db
-        .prepare(&format!("{LICENSE_SELECT} WHERE id = ?1"))
+        .prepare(LICENSE_GET)
         .bind(&[id.clone().into()])?
         .first::<LicenseRow>(None)
         .await?;
@@ -807,7 +808,7 @@ pub async fn transfer_license(mut req: Request, ctx: RouteContext<()>) -> Result
         return Response::error("customer_id required", 400);
     }
     let row = db
-        .prepare(&format!("{LICENSE_SELECT} WHERE id = ?1"))
+        .prepare(LICENSE_GET)
         .bind(&[id.clone().into()])?
         .first::<LicenseRow>(None)
         .await?;

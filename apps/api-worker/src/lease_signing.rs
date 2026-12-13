@@ -181,6 +181,7 @@ pub async fn load_lease_extras(db: &D1Database, license_id: &str) -> Result<Leas
     Ok(extras)
 }
 
+#[allow(clippy::too_many_arguments)]
 pub fn mint_lease_with_extras(
     signer: &SignerContext,
     license_id: &str,

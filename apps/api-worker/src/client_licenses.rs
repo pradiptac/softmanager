@@ -431,8 +431,8 @@ pub async fn activate(mut req: Request, ctx: RouteContext<()>) -> Result<Respons
     )
     .await;
 
-    if ltype == LicenseType::Concurrent {
-        if !touch_session(
+    if ltype == LicenseType::Concurrent
+        && !touch_session(
             &db,
             &lic.id,
             &activation_id,
@@ -441,10 +441,9 @@ pub async fn activate(mut req: Request, ctx: RouteContext<()>) -> Result<Respons
             lic.activation_limit.map(|v| v as i64),
         )
         .await?
-        {
-            let _ = record_attempt(&db, fp, false).await;
-            return limit_response();
-        }
+    {
+        let _ = record_attempt(&db, fp, false).await;
+        return limit_response();
     }
 
     let signer = load_signer(&ctx.env)?;
