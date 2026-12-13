@@ -7,7 +7,7 @@ use worker::*;
 use crate::admin_auth::require_permission;
 
 fn now_iso() -> String {
-    format!("{}", Date::now().as_millis())
+    crate::timefmt::now_iso()
 }
 
 fn new_id() -> String {
@@ -152,4 +152,104 @@ pub async fn admin_deactivate(req: Request, ctx: RouteContext<()>) -> Result<Res
         id: row.id,
         status: "deactivated",
     })
+}
+
+#[derive(Deserialize)]
+struct TransferDeviceBody {
+    #[serde(default)]
+    reactivate: Option<bool>,
+}
+
+pub async fn transfer_device(mut req: Request, ctx: RouteContext<()>) -> Result<Response> {
+    let db = ctx.env.d1("DB")?;
+    let session = match require_permission(&db, &req, &ctx.env, "licenses.write").await {
+        Ok(s) => s,
+        Err(res) => return Ok(res),
+    };
+    let id = ctx.param("id").cloned().unwrap_or_default();
+    let body: TransferDeviceBody = req
+        .json()
+        .await
+        .unwrap_or(TransferDeviceBody { reactivate: None });
+    #[derive(Deserialize)]
+    struct Row {
+        id: String,
+        license_id: String,
+        product_id: String,
+        device_id: String,
+        device_fingerprint_hash: String,
+        #[allow(dead_code)]
+        status: String,
+    }
+    let row = db
+        .prepare(
+            "SELECT id, license_id, product_id, device_id, device_fingerprint_hash, status
+             FROM license_activations WHERE id = ?1",
+        )
+        .bind(&[id.into()])?
+        .first::<Row>(None)
+        .await?;
+    let Some(row) = row else {
+        return Response::error("not found", 404);
+    };
+    let now = now_iso();
+    db.prepare(
+        "UPDATE license_activations SET status = 'superseded', deactivated_at = ?1, updated_at = ?1
+         WHERE id = ?2",
+    )
+    .bind(&[now.clone().into(), row.id.clone().into()])?
+    .run()
+    .await?;
+    let mut new_id_out: Option<String> = None;
+    if body.reactivate.unwrap_or(false) {
+        let nid = new_id();
+        db.prepare(
+            "INSERT INTO license_activations (
+                id, license_id, product_id, device_id, device_fingerprint_hash,
+                status, activated_at, last_validated_at, created_at, updated_at
+             ) VALUES (?1,?2,?3,?4,?5,'active',?6,?6,?6,?6)",
+        )
+        .bind(&[
+            nid.clone().into(),
+            row.license_id.clone().into(),
+            row.product_id.into(),
+            row.device_id.into(),
+            row.device_fingerprint_hash.into(),
+            now.clone().into(),
+        ])?
+        .run()
+        .await?;
+        new_id_out = Some(nid);
+    }
+    let _ = db
+        .prepare(
+            "INSERT INTO license_events (id, license_id, activation_id, event_type, event_result, created_at)
+             VALUES (?1,?2,?3,'activation.transfer','superseded',?4)",
+        )
+        .bind(&[
+            new_id().into(),
+            row.license_id.into(),
+            row.id.clone().into(),
+            now.clone().into(),
+        ])?
+        .run()
+        .await;
+    let _ = db
+        .prepare(
+            "INSERT INTO audit_logs (id, admin_user_id, action, entity_type, entity_id, created_at)
+             VALUES (?1,?2,'activation.transfer','activation',?3,?4)",
+        )
+        .bind(&[
+            new_id().into(),
+            session.admin_user_id.into(),
+            row.id.clone().into(),
+            now.into(),
+        ])?
+        .run()
+        .await;
+    Response::from_json(&serde_json::json!({
+        "id": row.id,
+        "status": "superseded",
+        "reactivated_id": new_id_out,
+    }))
 }

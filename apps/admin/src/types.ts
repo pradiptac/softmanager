@@ -18,6 +18,8 @@ export type LicensePlan = {
   default_activation_limit?: number | null
   default_user_limit?: number | null
   default_duration_days?: number | null
+  grace_days?: number | null
+  configuration_json?: string | null
   status: string
   created_at?: string
   updated_at?: string
@@ -65,9 +67,17 @@ export type License = {
   license_key_hint: string
   customer_id: string
   product_id: string
+  license_plan_id?: string | null
   license_type: string
   status: string
   activation_limit?: number
+  user_limit?: number | null
+  grace_days?: number | null
+  starts_at?: string
+  expires_at?: string | null
+  update_ends_at?: string | null
+  allowed_channels?: string[] | null
+  features?: string[] | null
 }
 export type Activation = {
   id: string
@@ -99,6 +109,9 @@ export type ReleaseItem = {
   architecture: string
   status: string
   validated_at?: string
+  mandatory?: number
+  minimum_supported_version?: string | null
+  channel_id?: string
 }
 export type AnalyticsSummary = {
   products: number

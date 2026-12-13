@@ -730,16 +730,21 @@ components:
         updated_at: { type: string, format: date-time }
     IssueLicenseRequest:
       type: object
-      required: [customer_id, product_id, license_type]
+      required: [customer_id, product_id]
       properties:
         customer_id: { type: string }
         product_id: { type: string }
         license_plan_id: { type: string }
         license_type: { type: string }
         activation_limit: { type: integer }
+        user_limit: { type: integer }
+        grace_days: { type: integer }
         starts_at: { type: string, format: date-time }
         expires_at: { type: string, format: date-time }
         update_entitlement_ends_at: { type: string, format: date-time }
+        allowed_channels:
+          type: array
+          items: { type: string }
     IssueLicenseResponse:
       type: object
       required: [id, license_key, license_key_hint, status, issued_at]

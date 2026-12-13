@@ -13,7 +13,7 @@ use crate::admin_auth::require_permission;
 use crate::lease_signing::{ensure_public_key_registered, load_signer};
 
 fn now_iso() -> String {
-    format!("{}", Date::now().as_millis())
+    crate::timefmt::now_iso()
 }
 
 fn new_id() -> String {
@@ -649,4 +649,63 @@ pub async fn list_channels(req: Request, ctx: RouteContext<()>) -> Result<Respon
         items: Vec<Row>,
     }
     Response::from_json(&List { items: rows })
+}
+
+#[derive(Deserialize)]
+struct RolloutBody {
+    #[serde(default)]
+    percentage: Option<i32>,
+    #[serde(default)]
+    paused: Option<bool>,
+    #[serde(default)]
+    status: Option<String>,
+}
+
+pub async fn set_rollout(mut req: Request, ctx: RouteContext<()>) -> Result<Response> {
+    let db = ctx.env.d1("DB")?;
+    if let Err(res) = require_permission(&db, &req, &ctx.env, "releases.write").await {
+        return Ok(res);
+    }
+    let release_id = ctx.param("id").cloned().unwrap_or_default();
+    let body: RolloutBody = req.json().await?;
+    let now = now_iso();
+    let status = if body.paused == Some(true) {
+        "paused".to_string()
+    } else {
+        body.status
+            .clone()
+            .unwrap_or_else(|| "active".into())
+            .to_lowercase()
+    };
+    if !matches!(
+        status.as_str(),
+        "active" | "paused" | "completed" | "cancelled"
+    ) {
+        return Response::error("invalid rollout status", 400);
+    }
+    let pct = body.percentage.unwrap_or(100).clamp(0, 100) as f64;
+    db.prepare(
+        "UPDATE release_rollouts SET status = 'cancelled' WHERE release_id = ?1 AND status IN ('active','paused')",
+    )
+    .bind(&[release_id.clone().into()])?
+    .run()
+    .await?;
+    db.prepare(
+        "INSERT INTO release_rollouts (id, release_id, rollout_percentage, starts_at, status, created_at)
+         VALUES (?1,?2,?3,?4,?5,?4)",
+    )
+    .bind(&[
+        new_id().into(),
+        release_id.clone().into(),
+        pct.into(),
+        now.into(),
+        status.clone().into(),
+    ])?
+    .run()
+    .await?;
+    Response::from_json(&serde_json::json!({
+        "release_id": release_id,
+        "rollout_percentage": pct,
+        "status": status,
+    }))
 }

@@ -8,7 +8,7 @@ use auth_core::new_session_token;
 use crypto_core::{presign_r2_url, sha256_hex, R2PresignConfig};
 use entitlement_core::{evaluate, EntitlementSnapshot};
 use licensing_core::{
-    license_allows_activation, LicenseStatus, LicenseType, UpdateEntitlementStatus,
+    license_allows_activation_with_grace, LicenseStatus, LicenseType, UpdateEntitlementStatus,
 };
 use serde::Deserialize;
 use update_core::{
@@ -17,13 +17,7 @@ use update_core::{
 };
 use worker::*;
 
-fn now_ms() -> i64 {
-    Date::now().as_millis() as i64
-}
-
-fn now_iso() -> String {
-    format!("{}", now_ms())
-}
+use crate::timefmt::{now_iso, now_ms, parse_ms};
 
 fn new_id() -> String {
     let hex = new_session_token().unwrap_or_else(|_| "0".repeat(32));
@@ -35,10 +29,6 @@ fn new_id() -> String {
         &hex[16..20],
         &hex[20..32]
     )
-}
-
-fn parse_ms(raw: &str) -> Option<i64> {
-    raw.parse().ok()
 }
 
 fn env_str(env: &Env, name: &str) -> Option<String> {
@@ -69,12 +59,14 @@ struct ActivationCtx {
     license_type: String,
     starts_at: String,
     expires_at: Option<String>,
+    #[serde(default)]
+    grace_days: Option<f64>,
 }
 
 async fn load_activation(db: &D1Database, activation_id: &str) -> Result<Option<ActivationCtx>> {
     db.prepare(
         "SELECT a.id as activation_id, a.license_id, a.product_id, a.status as activation_status,
-                l.status as license_status, l.license_type, l.starts_at, l.expires_at,
+                l.status as license_status, l.license_type, l.starts_at, l.expires_at, l.grace_days,
                 p.product_code
          FROM license_activations a
          JOIN licenses l ON l.id = a.license_id
@@ -89,13 +81,14 @@ async fn load_activation(db: &D1Database, activation_id: &str) -> Result<Option<
 #[derive(Deserialize)]
 struct EntRow {
     status: String,
+    starts_at: Option<String>,
     ends_at: Option<String>,
     allowed_channels_json: String,
 }
 
 async fn load_update_entitlement(db: &D1Database, license_id: &str) -> Result<Option<EntRow>> {
     db.prepare(
-        "SELECT status, ends_at, allowed_channels_json FROM update_entitlements
+        "SELECT status, starts_at, ends_at, allowed_channels_json FROM update_entitlements
          WHERE license_id = ?1 ORDER BY created_at DESC LIMIT 1",
     )
     .bind(&[license_id.into()])?
@@ -150,12 +143,14 @@ async fn authorize_context(
     let Some(ltype) = LicenseType::parse(&act.license_type) else {
         return Ok(Err(DeliveryError::LicenseInvalid));
     };
-    let license_allows_usage = license_allows_activation(
+    let grace_ms = (act.grace_days.unwrap_or(0.0) as i64).saturating_mul(24 * 60 * 60 * 1000);
+    let license_allows_usage = license_allows_activation_with_grace(
         status,
         ltype,
         now_ms(),
         parse_ms(&act.starts_at),
         act.expires_at.as_deref().and_then(parse_ms),
+        grace_ms,
     )
     .is_ok();
 
@@ -163,12 +158,18 @@ async fn authorize_context(
     let (update_status, updates_ended, channels) = match &ent {
         Some(e) => {
             let st = UpdateEntitlementStatus::parse(&e.status);
-            let ended = e
-                .ends_at
+            let not_started = e
+                .starts_at
                 .as_deref()
                 .and_then(parse_ms)
-                .map(|t| t < now_ms())
+                .map(|t| t > now_ms())
                 .unwrap_or(false);
+            let ended = not_started
+                || e.ends_at
+                    .as_deref()
+                    .and_then(parse_ms)
+                    .map(|t| t < now_ms())
+                    .unwrap_or(false);
             (st, ended, parse_channels(&e.allowed_channels_json))
         }
         None => (None, true, Vec::new()),
@@ -214,8 +215,14 @@ struct RelRow {
     platform: String,
     architecture: String,
     channel_code: String,
+    #[serde(default)]
+    channel_status: Option<String>,
     requires_update_entitlement: Option<f64>,
     rollout_percentage: Option<f64>,
+    #[serde(default)]
+    mandatory: Option<f64>,
+    #[serde(default)]
+    minimum_supported_version: Option<String>,
     manifest_object_key: Option<String>,
     manifest_sha256: Option<String>,
     manifest_signature: Option<String>,
@@ -229,14 +236,26 @@ async fn load_candidates(
     let rows = db
         .prepare(
             "SELECT r.id, r.version, r.status, r.platform, r.architecture,
-                    c.channel_code, r.requires_update_entitlement,
-                    (SELECT rollout_percentage FROM release_rollouts rr
-                     WHERE rr.release_id = r.id AND rr.status = 'active'
+                    c.channel_code, c.status as channel_status, r.requires_update_entitlement,
+                    r.mandatory, r.minimum_supported_version,
+                    (SELECT CASE
+                        WHEN rr.status = 'paused' THEN 0
+                        WHEN rr.status != 'active' THEN 0
+                        ELSE rr.rollout_percentage
+                     END FROM release_rollouts rr
+                     WHERE rr.release_id = r.id
                      ORDER BY rr.created_at DESC LIMIT 1) as rollout_percentage,
                     r.manifest_object_key, r.manifest_sha256, r.manifest_signature, r.signing_key_id
              FROM releases r
              JOIN release_channels c ON c.id = r.channel_id
-             WHERE r.product_id = ?1 AND r.status = 'published'",
+             WHERE r.product_id = ?1 AND r.status = 'published'
+               AND NOT EXISTS (
+                 SELECT 1 FROM product_platforms pp
+                 WHERE pp.product_id = r.product_id
+                   AND LOWER(pp.os) = LOWER(r.platform)
+                   AND LOWER(pp.architecture) = LOWER(r.architecture)
+                   AND pp.is_supported = 0
+               )",
         )
         .bind(&[product_id.into()])?
         .all()
@@ -259,6 +278,13 @@ async fn load_candidates(
                     .map(|v| v as i64 != 0)
                     .unwrap_or(true),
                 rollout_percentage: r.rollout_percentage.map(|v| v as i32).unwrap_or(100),
+                mandatory: r.mandatory.map(|v| v as i64 != 0).unwrap_or(false),
+                minimum_supported_version: r.minimum_supported_version.clone(),
+                channel_active: r
+                    .channel_status
+                    .as_deref()
+                    .map(|s| s.eq_ignore_ascii_case("active"))
+                    .unwrap_or(true),
             };
             (cand, r)
         })
@@ -299,6 +325,8 @@ pub async fn check_updates(mut req: Request, ctx: RouteContext<()>) -> Result<Re
                 release_id: None,
                 manifest: None,
                 patch_from_version: None,
+                mandatory: None,
+                minimum_supported_version: None,
                 server_time: now_iso(),
             });
         }
@@ -359,6 +387,8 @@ pub async fn check_updates(mut req: Request, ctx: RouteContext<()>) -> Result<Re
         release_id: Some(selected.release_id),
         manifest,
         patch_from_version,
+        mandatory: Some(selected.mandatory),
+        minimum_supported_version: selected.minimum_supported_version.clone(),
         server_time: now_iso(),
     })
 }
@@ -436,6 +466,9 @@ pub async fn download_authorize(mut req: Request, ctx: RouteContext<()>) -> Resu
             .map(|v| v as i64 != 0)
             .unwrap_or(true),
         rollout_percentage: file.rollout_percentage.map(|v| v as i32).unwrap_or(100),
+        mandatory: false,
+        minimum_supported_version: None,
+        channel_active: true,
     };
 
     let mut input = eligibility_ref(&authz.input);

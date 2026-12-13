@@ -6,6 +6,9 @@ workers_dev = true
 [build]
 command = "worker-build --release"
 
+[triggers]
+crons = ["15 * * * *"]
+
 # Default / local (also used when no --env is passed)
 [[d1_databases]]
 binding = "DB"
@@ -39,6 +42,9 @@ bucket_name = "softmanager-poc-artifacts"
 [env.staging]
 name = "softmanager-api-staging"
 workers_dev = true
+
+[env.staging.triggers]
+crons = ["15 * * * *"]
 # Never set ALLOW_POC_ROUTES on staging.
 
 [env.staging.vars]
@@ -60,6 +66,9 @@ bucket_name = "softmanager-staging-artifacts"
 [env.production]
 name = "softmanager-api-prod"
 workers_dev = false
+
+[env.production.triggers]
+crons = ["15 * * * *"]
 
 [env.production.vars]
 REQUIRE_ADMIN_MFA = "1"

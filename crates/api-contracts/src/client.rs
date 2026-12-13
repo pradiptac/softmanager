@@ -25,6 +25,9 @@ pub struct ActivateLicenseRequest {
     pub application_version: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sdk_version: Option<String>,
+    /// Required for `user_limited` licenses.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub user_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -48,6 +51,8 @@ pub struct ValidateLicenseRequest {
     pub application_version: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sdk_version: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub user_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -106,6 +111,10 @@ pub struct UpdateCheckResponse {
     pub manifest: Option<UpdateManifestRef>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub patch_from_version: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub mandatory: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub minimum_supported_version: Option<String>,
     pub server_time: String,
 }
 

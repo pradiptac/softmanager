@@ -10,17 +10,19 @@ mod activation;
 mod keys;
 mod lease;
 mod status;
+mod time;
 mod types;
 
 pub use activation::{
-    decide_activation, license_allows_activation, seat_overflow, ActivationDecision,
-    ActivationError,
+    decide_activation, license_allows_activation, license_allows_activation_with_grace,
+    seat_overflow, ActivationDecision, ActivationError,
 };
 pub use keys::{
     generate_license_key, hash_license_key, hint_from_key, verify_license_key, KeyError,
 };
 pub use lease::{sign_lease, verify_lease, LeaseError};
 pub use status::{apply_transition, LicenseTransition, TransitionError};
+pub use time::parse_instant_ms;
 pub use types::{
     LicenseStatus, LicenseType, UpdateEntitlementStatus, UsageStillValid, ISSUE_KEY_ALPHABET,
 };

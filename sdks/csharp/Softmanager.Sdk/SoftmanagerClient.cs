@@ -158,7 +158,31 @@ public sealed class SoftmanagerClient : IDisposable
             InstalledArtifactHash = installedArtifactHash,
             SdkVersion = SdkVersion,
         };
-        return await PostJsonAsync<UpdateCheckResponse>(url, body, ct).ConfigureAwait(false);
+        var res = await PostJsonAsync<UpdateCheckResponse>(url, body, ct).ConfigureAwait(false);
+        // When Mandatory is true, the client must apply the update (do not skip).
+        return res;
+    }
+
+    public async Task<UpdateResultResponse> ReportUpdateResultAsync(
+        string releaseId,
+        string result,
+        string? fromVersion = null,
+        string? toVersion = null,
+        string? errorCode = null,
+        CancellationToken ct = default)
+    {
+        var lease = _store.Load() ?? throw new SoftmanagerException(SoftmanagerError.OfflineUnavailable, "no cached lease");
+        var url = $"{_options.BaseUrl.TrimEnd('/')}/api/v1/client/update-result";
+        var body = new UpdateResultRequest
+        {
+            ActivationId = lease.Claims.ActivationId,
+            ReleaseId = releaseId,
+            Result = result,
+            FromVersion = fromVersion,
+            ToVersion = toVersion,
+            ErrorCode = errorCode,
+        };
+        return await PostJsonAsync<UpdateResultResponse>(url, body, ct).ConfigureAwait(false);
     }
 
     public async Task<DownloadAuthorizeResponse> AuthorizeDownloadAsync(string releaseFileId, CancellationToken ct = default)

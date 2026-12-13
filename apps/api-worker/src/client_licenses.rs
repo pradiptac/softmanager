@@ -7,26 +7,21 @@ use api_contracts::{
 };
 use auth_core::new_session_token;
 use licensing_core::{
-    decide_activation, hash_license_key, license_allows_activation, seat_overflow,
+    decide_activation, hash_license_key, license_allows_activation_with_grace, seat_overflow,
     ActivationDecision, LicenseStatus, LicenseType,
 };
 use serde::Deserialize;
 use worker::*;
 
-use crate::lease_signing::{ensure_public_key_registered, load_signer, mint_lease};
+use crate::lease_signing::{
+    ensure_public_key_registered, load_lease_extras, load_signer, mint_lease_with_extras,
+};
+use crate::timefmt::{now_iso, now_ms, parse_ms};
 
 const DEFAULT_DEV_PEPPER: &str = "softmanager-dev-pepper-change-me";
 const ATTEMPT_WINDOW_MS: i64 = 15 * 60 * 1000;
 const ATTEMPT_MAX_FAILURES: i64 = 20;
 const LEASE_TTL_MS: i64 = 24 * 60 * 60 * 1000;
-
-fn now_ms() -> i64 {
-    Date::now().as_millis() as i64
-}
-
-fn now_iso() -> String {
-    format!("{}", now_ms())
-}
 
 fn new_id() -> String {
     let hex = new_session_token().unwrap_or_else(|_| "0".repeat(32));
@@ -47,11 +42,6 @@ fn pepper(env: &Env) -> Vec<u8> {
         .or_else(|| env.var("LICENSE_KEY_PEPPER").ok().map(|v| v.to_string()))
         .unwrap_or_else(|| DEFAULT_DEV_PEPPER.to_string())
         .into_bytes()
-}
-
-fn parse_ms(raw: &str) -> Option<i64> {
-    // Non-numeric seed timestamps (ISO) are treated as unbounded.
-    raw.parse::<i64>().ok()
 }
 
 fn invalid_license() -> Result<Response> {
@@ -151,6 +141,10 @@ struct LicenseLookup {
     starts_at: String,
     expires_at: Option<String>,
     activation_limit: Option<f64>,
+    #[serde(default)]
+    user_limit: Option<f64>,
+    #[serde(default)]
+    grace_days: Option<f64>,
     product_code: String,
 }
 
@@ -174,7 +168,7 @@ async fn lookup_license(
 ) -> Result<Option<LicenseLookup>> {
     db.prepare(
         "SELECT l.id, l.product_id, l.license_type, l.status, l.starts_at, l.expires_at,
-                l.activation_limit, p.product_code
+                l.activation_limit, l.user_limit, l.grace_days, p.product_code
          FROM licenses l
          JOIN products p ON p.id = l.product_id
          WHERE l.license_key_hash = ?1 AND UPPER(p.product_code) = UPPER(?2)",
@@ -214,12 +208,14 @@ pub async fn activate(mut req: Request, ctx: RouteContext<()>) -> Result<Respons
     };
 
     let now = now_ms();
-    if license_allows_activation(
+    let grace_ms = (lic.grace_days.unwrap_or(0.0) as i64).saturating_mul(24 * 60 * 60 * 1000);
+    if license_allows_activation_with_grace(
         status,
         ltype,
         now,
         parse_ms(&lic.starts_at),
         lic.expires_at.as_deref().and_then(parse_ms),
+        grace_ms,
     )
     .is_err()
     {
@@ -228,7 +224,26 @@ pub async fn activate(mut req: Request, ctx: RouteContext<()>) -> Result<Respons
         return invalid_license();
     }
 
-    let limit = lic.activation_limit.map(|v| v as i64);
+    let user_id = body
+        .user_id
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
+    if ltype == LicenseType::UserLimited {
+        let Some(uid) = user_id else {
+            return Response::error("user_id required", 400);
+        };
+        if user_limit_reached(&db, &lic.id, lic.user_limit.map(|v| v as i64), uid).await? {
+            let _ = record_attempt(&db, fp, false).await;
+            return limit_response();
+        }
+    }
+
+    let limit = if ltype == LicenseType::Concurrent {
+        None
+    } else {
+        lic.activation_limit.map(|v| v as i64)
+    };
     let device_id = body.device.device_id.trim();
 
     #[derive(Deserialize)]
@@ -357,9 +372,9 @@ pub async fn activate(mut req: Request, ctx: RouteContext<()>) -> Result<Respons
                 "INSERT INTO license_activations (
                     id, license_id, product_id, device_id, device_fingerprint_hash,
                     device_name, os, architecture, software_version, status,
-                    activated_at, last_validated_at, created_at, updated_at
+                    activated_at, last_validated_at, created_at, updated_at, user_id
                  )
-                 SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, 'active', ?10, ?10, ?10, ?10
+                 SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, 'active', ?10, ?10, ?10, ?10, NULLIF(?12, '')
                  WHERE (
                    SELECT COUNT(*) FROM license_activations
                    WHERE license_id = ?2 AND status = 'active'
@@ -377,6 +392,7 @@ pub async fn activate(mut req: Request, ctx: RouteContext<()>) -> Result<Respons
                 body.application_version.clone().unwrap_or_default().into(),
                 now_s.clone().into(),
                 (limit.unwrap_or(1_000_000) as f64).into(),
+                user_id.unwrap_or("").into(),
             ])?
             .run()
             .await?;
@@ -415,10 +431,27 @@ pub async fn activate(mut req: Request, ctx: RouteContext<()>) -> Result<Respons
     )
     .await;
 
+    if ltype == LicenseType::Concurrent {
+        if !touch_session(
+            &db,
+            &lic.id,
+            &activation_id,
+            device_id,
+            user_id,
+            lic.activation_limit.map(|v| v as i64),
+        )
+        .await?
+        {
+            let _ = record_attempt(&db, fp, false).await;
+            return limit_response();
+        }
+    }
+
     let signer = load_signer(&ctx.env)?;
     let _ = ensure_public_key_registered(&db, &signer).await;
     let exp = format!("{}", now_ms() + LEASE_TTL_MS);
-    let lease = mint_lease(
+    let extras = load_lease_extras(&db, &lic.id).await?;
+    let lease = mint_lease_with_extras(
         &signer,
         &lic.id,
         &activation_id,
@@ -426,7 +459,7 @@ pub async fn activate(mut req: Request, ctx: RouteContext<()>) -> Result<Respons
         device_id,
         &now_s,
         &exp,
-        None,
+        &extras,
     )?;
     Response::from_json(&ActivateLicenseResponse {
         activation_id,
@@ -443,6 +476,116 @@ pub async fn activate(mut req: Request, ctx: RouteContext<()>) -> Result<Respons
 struct IdOnly {
     #[allow(dead_code)]
     id: String,
+}
+
+async fn user_limit_reached(
+    db: &D1Database,
+    license_id: &str,
+    user_limit: Option<i64>,
+    user_id: &str,
+) -> Result<bool> {
+    let Some(limit) = user_limit else {
+        return Ok(false);
+    };
+    #[derive(Deserialize)]
+    struct CountRow {
+        c: f64,
+    }
+    let already = db
+        .prepare(
+            "SELECT COUNT(*) as c FROM license_activations
+             WHERE license_id = ?1 AND status = 'active' AND user_id = ?2",
+        )
+        .bind(&[license_id.into(), user_id.into()])?
+        .first::<CountRow>(None)
+        .await?
+        .map(|r| r.c as i64)
+        .unwrap_or(0);
+    if already > 0 {
+        return Ok(false);
+    }
+    let distinct = db
+        .prepare(
+            "SELECT COUNT(DISTINCT user_id) as c FROM license_activations
+             WHERE license_id = ?1 AND status = 'active' AND user_id IS NOT NULL AND user_id != ''",
+        )
+        .bind(&[license_id.into()])?
+        .first::<CountRow>(None)
+        .await?
+        .map(|r| r.c as i64)
+        .unwrap_or(0);
+    Ok(distinct >= limit)
+}
+
+async fn touch_session(
+    db: &D1Database,
+    license_id: &str,
+    activation_id: &str,
+    device_id: &str,
+    user_id: Option<&str>,
+    session_limit: Option<i64>,
+) -> Result<bool> {
+    let now = now_iso();
+    let idle_ms = 15 * 60 * 1000;
+    let exp = crate::timefmt::add_ms_iso(&now, idle_ms);
+    let _ = db
+        .prepare("DELETE FROM license_sessions WHERE expires_at < ?1")
+        .bind(&[now.clone().into()])?
+        .run()
+        .await;
+    let existing = db
+        .prepare("SELECT id FROM license_sessions WHERE license_id = ?1 AND device_id = ?2 LIMIT 1")
+        .bind(&[license_id.into(), device_id.into()])?
+        .first::<IdOnly>(None)
+        .await?;
+    if let Some(row) = existing {
+        db.prepare(
+            "UPDATE license_sessions SET last_heartbeat_at = ?1, expires_at = ?2, activation_id = ?3, user_id = NULLIF(?4,'')
+             WHERE id = ?5",
+        )
+        .bind(&[
+            now.clone().into(),
+            exp.clone().into(),
+            activation_id.into(),
+            user_id.unwrap_or("").into(),
+            row.id.into(),
+        ])?
+        .run()
+        .await?;
+    } else {
+        db.prepare(
+            "INSERT INTO license_sessions (id, license_id, activation_id, device_id, user_id, last_heartbeat_at, expires_at, created_at)
+             VALUES (?1,?2,?3,?4,NULLIF(?5,''),?6,?7,?6)",
+        )
+        .bind(&[
+            new_id().into(),
+            license_id.into(),
+            activation_id.into(),
+            device_id.into(),
+            user_id.unwrap_or("").into(),
+            now.clone().into(),
+            exp.into(),
+        ])?
+        .run()
+        .await?;
+    }
+    let Some(limit) = session_limit else {
+        return Ok(true);
+    };
+    #[derive(Deserialize)]
+    struct CountRow {
+        c: f64,
+    }
+    let n = db
+        .prepare(
+            "SELECT COUNT(*) as c FROM license_sessions WHERE license_id = ?1 AND expires_at >= ?2",
+        )
+        .bind(&[license_id.into(), now.into()])?
+        .first::<CountRow>(None)
+        .await?
+        .map(|r| r.c as i64)
+        .unwrap_or(0);
+    Ok(n <= limit)
 }
 
 async fn count_active(db: &D1Database, license_id: &str) -> Result<i64> {
@@ -481,12 +624,19 @@ pub async fn validate(mut req: Request, ctx: RouteContext<()>) -> Result<Respons
         starts_at: String,
         expires_at: Option<String>,
         product_code: String,
+        #[serde(default)]
+        grace_days: Option<f64>,
+        #[serde(default)]
+        activation_limit: Option<f64>,
+        #[serde(default)]
+        user_id: Option<String>,
     }
 
     let row = db
         .prepare(
-            "SELECT a.id, a.license_id, a.device_id, a.status,
+            "SELECT a.id, a.license_id, a.device_id, a.status, a.user_id,
                     l.status as license_status, l.license_type, l.starts_at, l.expires_at,
+                    l.grace_days, l.activation_limit,
                     p.product_code
              FROM license_activations a
              JOIN licenses l ON l.id = a.license_id
@@ -509,12 +659,14 @@ pub async fn validate(mut req: Request, ctx: RouteContext<()>) -> Result<Respons
     let Some(ltype) = LicenseType::parse(&row.license_type) else {
         return invalid_license();
     };
-    if license_allows_activation(
+    let grace_ms = (row.grace_days.unwrap_or(0.0) as i64).saturating_mul(24 * 60 * 60 * 1000);
+    if license_allows_activation_with_grace(
         status,
         ltype,
         now_ms(),
         parse_ms(&row.starts_at),
         row.expires_at.as_deref().and_then(parse_ms),
+        grace_ms,
     )
     .is_err()
     {
@@ -544,10 +696,32 @@ pub async fn validate(mut req: Request, ctx: RouteContext<()>) -> Result<Respons
     )
     .await;
 
+    if ltype == LicenseType::Concurrent {
+        let uid = body
+            .user_id
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .or(row.user_id.as_deref());
+        if !touch_session(
+            &db,
+            &row.license_id,
+            &row.id,
+            &row.device_id,
+            uid,
+            row.activation_limit.map(|v| v as i64),
+        )
+        .await?
+        {
+            return limit_response();
+        }
+    }
+
     let signer = load_signer(&ctx.env)?;
     let _ = ensure_public_key_registered(&db, &signer).await;
     let exp = format!("{}", now_ms() + LEASE_TTL_MS);
-    let lease = mint_lease(
+    let extras = load_lease_extras(&db, &row.license_id).await?;
+    let lease = mint_lease_with_extras(
         &signer,
         &row.license_id,
         &row.id,
@@ -555,7 +729,7 @@ pub async fn validate(mut req: Request, ctx: RouteContext<()>) -> Result<Respons
         &row.device_id,
         &now_s,
         &exp,
-        None,
+        &extras,
     )?;
     Response::from_json(&ValidateLicenseResponse {
         activation_id: row.id,

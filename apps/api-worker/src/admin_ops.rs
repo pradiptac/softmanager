@@ -8,7 +8,7 @@ use worker::*;
 use crate::admin_auth::require_permission;
 
 fn now_iso() -> String {
-    format!("{}", Date::now().as_millis())
+    crate::timefmt::now_iso()
 }
 
 fn new_id() -> String {
@@ -83,6 +83,10 @@ pub struct LicensePlanRow {
     pub default_activation_limit: Option<i64>,
     pub default_user_limit: Option<i64>,
     pub default_duration_days: Option<i64>,
+    #[serde(default)]
+    pub grace_days: Option<i64>,
+    #[serde(default)]
+    pub configuration_json: Option<String>,
     pub status: String,
     pub created_at: String,
     pub updated_at: String,
@@ -96,6 +100,16 @@ struct CreatePlanBody {
     default_activation_limit: Option<i64>,
     default_user_limit: Option<i64>,
     default_duration_days: Option<i64>,
+    #[serde(default)]
+    grace_days: Option<i64>,
+    #[serde(default)]
+    configuration_json: Option<String>,
+    #[serde(default)]
+    updates_days: Option<i64>,
+    #[serde(default)]
+    allowed_channels: Option<Vec<String>>,
+    #[serde(default)]
+    features: Option<serde_json::Value>,
 }
 
 const LICENSE_MODELS: &[&str] = &[
@@ -123,7 +137,8 @@ pub async fn list_plans(req: Request, ctx: RouteContext<()>) -> Result<Response>
     let rows = if product_id.is_empty() {
         db.prepare(
             "SELECT id, product_id, name, license_model, default_activation_limit,
-                    default_user_limit, default_duration_days, status, created_at, updated_at
+                    default_user_limit, default_duration_days, grace_days, configuration_json,
+                    status, created_at, updated_at
              FROM license_plans ORDER BY product_id, name",
         )
         .all()
@@ -132,7 +147,8 @@ pub async fn list_plans(req: Request, ctx: RouteContext<()>) -> Result<Response>
     } else {
         db.prepare(
             "SELECT id, product_id, name, license_model, default_activation_limit,
-                    default_user_limit, default_duration_days, status, created_at, updated_at
+                    default_user_limit, default_duration_days, grace_days, configuration_json,
+                    status, created_at, updated_at
              FROM license_plans WHERE product_id = ?1 ORDER BY name",
         )
         .bind(&[product_id.into()])?
@@ -172,12 +188,14 @@ pub async fn create_plan(mut req: Request, ctx: RouteContext<()>) -> Result<Resp
     let act = body.default_activation_limit.unwrap_or(-1) as f64;
     let users = body.default_user_limit.unwrap_or(-1) as f64;
     let days = body.default_duration_days.unwrap_or(-1) as f64;
+    let grace = body.grace_days.unwrap_or(-1) as f64;
+    let cfg = plan_config_json(&body);
     let inserted = db
         .prepare(
             "INSERT INTO license_plans
              (id, product_id, name, license_model, default_activation_limit, default_user_limit,
-              default_duration_days, configuration_json, status, created_at, updated_at)
-             VALUES (?1, ?2, ?3, ?4, NULLIF(?5, -1), NULLIF(?6, -1), NULLIF(?7, -1), '{}', 'active', ?8, ?9)",
+              default_duration_days, grace_days, configuration_json, status, created_at, updated_at)
+             VALUES (?1, ?2, ?3, ?4, NULLIF(?5, -1), NULLIF(?6, -1), NULLIF(?7, -1), NULLIF(?8, -1), ?9, 'active', ?10, ?10)",
         )
         .bind(&[
             id.clone().into(),
@@ -187,7 +205,8 @@ pub async fn create_plan(mut req: Request, ctx: RouteContext<()>) -> Result<Resp
             act.into(),
             users.into(),
             days.into(),
-            now.clone().into(),
+            grace.into(),
+            cfg.clone().into(),
             now.clone().into(),
         ])?
         .run()
@@ -216,11 +235,191 @@ pub async fn create_plan(mut req: Request, ctx: RouteContext<()>) -> Result<Resp
         default_activation_limit: body.default_activation_limit,
         default_user_limit: body.default_user_limit,
         default_duration_days: body.default_duration_days,
+        grace_days: body.grace_days,
+        configuration_json: Some(cfg),
         status: "active".into(),
         created_at: now.clone(),
         updated_at: now,
     })?
     .with_status(201))
+}
+
+fn plan_config_json(body: &CreatePlanBody) -> String {
+    if let Some(raw) = body.configuration_json.as_deref().filter(|s| !s.is_empty()) {
+        return raw.to_string();
+    }
+    let mut obj = serde_json::Map::new();
+    if let Some(d) = body.updates_days {
+        obj.insert("updates_days".into(), serde_json::json!(d));
+    }
+    if let Some(ch) = &body.allowed_channels {
+        obj.insert("allowed_channels".into(), serde_json::json!(ch));
+    }
+    if let Some(f) = &body.features {
+        obj.insert("features".into(), f.clone());
+    }
+    serde_json::Value::Object(obj).to_string()
+}
+
+#[derive(Deserialize)]
+struct UpdatePlanBody {
+    #[serde(default)]
+    name: Option<String>,
+    #[serde(default)]
+    status: Option<String>,
+    #[serde(default)]
+    default_activation_limit: Option<i64>,
+    #[serde(default)]
+    default_user_limit: Option<i64>,
+    #[serde(default)]
+    default_duration_days: Option<i64>,
+    #[serde(default)]
+    grace_days: Option<i64>,
+    #[serde(default)]
+    configuration_json: Option<String>,
+    #[serde(default)]
+    updates_days: Option<i64>,
+    #[serde(default)]
+    allowed_channels: Option<Vec<String>>,
+    #[serde(default)]
+    features: Option<serde_json::Value>,
+}
+
+pub async fn update_plan(mut req: Request, ctx: RouteContext<()>) -> Result<Response> {
+    let db = ctx.env.d1("DB")?;
+    let session = match require_permission(&db, &req, &ctx.env, "licenses.write").await {
+        Ok(s) => s,
+        Err(res) => return Ok(res),
+    };
+    let id = ctx.param("id").cloned().unwrap_or_default();
+    let body: UpdatePlanBody = match req.json().await {
+        Ok(b) => b,
+        Err(_) => return err(400, "VALIDATION_FAILED", "Invalid JSON body."),
+    };
+    let now = now_iso();
+    let mut cfg = body.configuration_json.clone().filter(|s| !s.is_empty());
+    if cfg.is_none() {
+        let create_like = CreatePlanBody {
+            product_id: String::new(),
+            name: String::new(),
+            license_model: String::new(),
+            default_activation_limit: None,
+            default_user_limit: None,
+            default_duration_days: None,
+            grace_days: None,
+            configuration_json: None,
+            updates_days: body.updates_days,
+            allowed_channels: body.allowed_channels.clone(),
+            features: body.features.clone(),
+        };
+        let built = plan_config_json(&create_like);
+        if built != "{}" {
+            cfg = Some(built);
+        }
+    }
+    let status = body.status.clone().unwrap_or_default();
+    if !status.is_empty() && !matches!(status.as_str(), "active" | "archived" | "inactive") {
+        return err(
+            400,
+            "VALIDATION_FAILED",
+            "status must be active or archived.",
+        );
+    }
+    db.prepare(
+        "UPDATE license_plans SET
+            name = COALESCE(NULLIF(?1, ''), name),
+            status = COALESCE(NULLIF(?2, ''), status),
+            default_activation_limit = CASE WHEN ?3 < 0 THEN default_activation_limit ELSE ?3 END,
+            default_user_limit = CASE WHEN ?4 < 0 THEN default_user_limit ELSE ?4 END,
+            default_duration_days = CASE WHEN ?5 < 0 THEN default_duration_days ELSE ?5 END,
+            grace_days = CASE WHEN ?6 < 0 THEN grace_days ELSE ?6 END,
+            configuration_json = COALESCE(NULLIF(?7, ''), configuration_json),
+            updated_at = ?8
+         WHERE id = ?9",
+    )
+    .bind(&[
+        body.name.clone().unwrap_or_default().into(),
+        status.into(),
+        body.default_activation_limit
+            .map(|v| v as f64)
+            .unwrap_or(-1.0)
+            .into(),
+        body.default_user_limit
+            .map(|v| v as f64)
+            .unwrap_or(-1.0)
+            .into(),
+        body.default_duration_days
+            .map(|v| v as f64)
+            .unwrap_or(-1.0)
+            .into(),
+        body.grace_days.map(|v| v as f64).unwrap_or(-1.0).into(),
+        cfg.unwrap_or_default().into(),
+        now.into(),
+        id.clone().into(),
+    ])?
+    .run()
+    .await?;
+    let _ = audit(
+        &db,
+        &session.admin_user_id,
+        "license_plan.update",
+        "license_plan",
+        &id,
+    )
+    .await;
+    let row = db
+        .prepare(
+            "SELECT id, product_id, name, license_model, default_activation_limit,
+                    default_user_limit, default_duration_days, grace_days, configuration_json,
+                    status, created_at, updated_at
+             FROM license_plans WHERE id = ?1",
+        )
+        .bind(&[id.into()])?
+        .first::<LicensePlanRow>(None)
+        .await?;
+    match row {
+        Some(r) => Response::from_json(&r),
+        None => err(404, "NOT_FOUND", "Plan not found."),
+    }
+}
+
+#[derive(Deserialize)]
+struct ChannelStatusBody {
+    status: String,
+}
+
+pub async fn set_channel_status(mut req: Request, ctx: RouteContext<()>) -> Result<Response> {
+    let db = ctx.env.d1("DB")?;
+    let session = match require_permission(&db, &req, &ctx.env, "releases.write").await {
+        Ok(s) => s,
+        Err(res) => return Ok(res),
+    };
+    let id = ctx.param("id").cloned().unwrap_or_default();
+    let body: ChannelStatusBody = match req.json().await {
+        Ok(b) => b,
+        Err(_) => return err(400, "VALIDATION_FAILED", "Invalid JSON body."),
+    };
+    let status = body.status.trim().to_lowercase();
+    if !matches!(status.as_str(), "active" | "inactive" | "archived") {
+        return err(
+            400,
+            "VALIDATION_FAILED",
+            "status must be active, inactive, or archived.",
+        );
+    }
+    db.prepare("UPDATE release_channels SET status = ?1 WHERE id = ?2")
+        .bind(&[status.clone().into(), id.clone().into()])?
+        .run()
+        .await?;
+    let _ = audit(
+        &db,
+        &session.admin_user_id,
+        "release_channel.status",
+        "release_channel",
+        &id,
+    )
+    .await;
+    Response::from_json(&serde_json::json!({ "id": id, "status": status }))
 }
 
 // ——— Product platforms ———

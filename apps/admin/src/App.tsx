@@ -27,6 +27,7 @@ import { SystemDataIoPage } from './pages/SystemDataIo'
 import { SystemDiagnosticsPage } from './pages/SystemDiagnostics'
 import { SystemServerPage } from './pages/SystemServer'
 import { SystemStoragePage } from './pages/SystemStorage'
+import { UpdateResultsPage } from './pages/UpdateResults'
 import { UploadsPage } from './pages/Uploads'
 import './styles.css'
 
@@ -55,6 +56,7 @@ export default function App() {
             <Route path="uploads" element={<UploadsPage />} />
             <Route path="channels" element={<ChannelsPage />} />
             <Route path="releases" element={<ReleasesPage />} />
+            <Route path="update-results" element={<UpdateResultsPage />} />
             <Route path="signing-keys" element={<SigningKeysPage />} />
             <Route path="sdks" element={<SdksPage />} />
             <Route path="system/server" element={<SystemServerPage />} />

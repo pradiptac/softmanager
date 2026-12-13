@@ -123,15 +123,23 @@ pub struct IssueLicenseRequest {
     pub product_id: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub license_plan_id: Option<String>,
+    /// Optional when `license_plan_id` is set (copied from the plan).
+    #[serde(default)]
     pub license_type: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub activation_limit: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub user_limit: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub grace_days: Option<i32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub starts_at: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub expires_at: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub update_entitlement_ends_at: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub allowed_channels: Option<Vec<String>>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -149,13 +157,25 @@ pub struct LicenseResponse {
     pub license_key_hint: String,
     pub customer_id: EntityId,
     pub product_id: EntityId,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub license_plan_id: Option<String>,
     pub license_type: String,
     pub status: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub activation_limit: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub user_limit: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub grace_days: Option<i32>,
     pub starts_at: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub expires_at: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub update_ends_at: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub allowed_channels: Option<Vec<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub features: Option<Vec<String>>,
     pub created_at: String,
     pub updated_at: String,
 }

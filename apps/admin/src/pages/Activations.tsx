@@ -152,6 +152,24 @@ export function ActivationsPage() {
             >
               Deactivate
             </button>
+            <button
+              type="button"
+              disabled={!me?.can_write_licenses}
+              onClick={async () => {
+                const res = await apiJson(`/api/v1/admin/activations/${r.id}/transfer`, {
+                  method: 'POST',
+                  body: JSON.stringify({ reactivate: true }),
+                })
+                setMessage(
+                  res.ok
+                    ? 'Device transfer: superseded + reactivated fingerprint'
+                    : `Transfer failed (${res.status})`,
+                )
+                await loadActivations()
+              }}
+            >
+              Transfer
+            </button>
           </div>
         ) : null
       }

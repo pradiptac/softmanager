@@ -35,6 +35,10 @@ export function PlansPage() {
   const [activationLimit, setActivationLimit] = useState('1')
   const [userLimit, setUserLimit] = useState('')
   const [durationDays, setDurationDays] = useState('365')
+  const [graceDays, setGraceDays] = useState('0')
+  const [updatesDays, setUpdatesDays] = useState('365')
+  const [channels, setChannels] = useState('stable')
+  const [features, setFeatures] = useState('')
   const [message, setMessage] = useState('')
   const [open, setOpen] = useState(false)
 
@@ -68,6 +72,21 @@ export function PlansPage() {
     if (userLimit.trim() && Number.isFinite(users)) body.default_user_limit = users
     const days = Number(durationDays)
     if (durationDays.trim() && Number.isFinite(days)) body.default_duration_days = days
+    const grace = Number(graceDays)
+    if (graceDays.trim() && Number.isFinite(grace)) body.grace_days = grace
+    const upd = Number(updatesDays)
+    if (updatesDays.trim() && Number.isFinite(upd)) body.updates_days = upd
+    const ch = channels
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean)
+    if (ch.length) body.allowed_channels = ch
+    const feats = features
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .map((code) => ({ code, value: true }))
+    if (feats.length) body.features = feats
 
     const res = await apiJson('/api/v1/admin/license-plans', {
       method: 'POST',
@@ -181,6 +200,26 @@ export function PlansPage() {
           onClick: () => setOpen(true),
           disabled: !me?.can_write_licenses,
         }}
+        rowActions={(r) => (
+          <div className="row-actions">
+            <button
+              type="button"
+              disabled={!me?.can_write_licenses}
+              onClick={async () => {
+                const res = await apiJson(`/api/v1/admin/license-plans/${r.id}`, {
+                  method: 'POST',
+                  body: JSON.stringify({
+                    status: r.status === 'archived' ? 'active' : 'archived',
+                  }),
+                })
+                setMessage(res.ok ? 'Plan updated' : errMessage(res.data, res.status))
+                await load()
+              }}
+            >
+              {r.status === 'archived' ? 'Unarchive' : 'Archive'}
+            </button>
+          </div>
+        )}
       />
       <CreateDialog
         title="New license plan"
@@ -240,6 +279,40 @@ export function PlansPage() {
             value={durationDays}
             onChange={(e) => setDurationDays(e.target.value)}
             placeholder="optional"
+          />
+        </label>
+        <label>
+          Grace days
+          <input
+            type="number"
+            min={0}
+            value={graceDays}
+            onChange={(e) => setGraceDays(e.target.value)}
+          />
+        </label>
+        <label>
+          Update window (days)
+          <input
+            type="number"
+            min={0}
+            value={updatesDays}
+            onChange={(e) => setUpdatesDays(e.target.value)}
+          />
+        </label>
+        <label>
+          Default channels
+          <input
+            value={channels}
+            onChange={(e) => setChannels(e.target.value)}
+            placeholder="stable,beta"
+          />
+        </label>
+        <label>
+          Feature codes
+          <input
+            value={features}
+            onChange={(e) => setFeatures(e.target.value)}
+            placeholder="feature.remote_access"
           />
         </label>
       </CreateDialog>

@@ -112,7 +112,7 @@ pub fn verify_lease(
 }
 
 fn parse_ms(raw: &str) -> Option<i64> {
-    raw.parse::<i64>().ok()
+    crate::parse_instant_ms(raw)
 }
 
 #[cfg(test)]

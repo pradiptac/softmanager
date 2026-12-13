@@ -56,7 +56,7 @@ pub fn load_signer(env: &Env) -> Result<SignerContext> {
 /// Ensure D1 public metadata matches the active Worker signing key.
 pub async fn ensure_public_key_registered(db: &D1Database, signer: &SignerContext) -> Result<()> {
     let pk = signer.keypair.public_key_hex();
-    let now = format!("{}", Date::now().as_millis());
+    let now = crate::timefmt::now_iso();
 
     #[derive(Deserialize)]
     struct Row {
@@ -101,7 +101,7 @@ pub async fn ensure_public_key_registered(db: &D1Database, signer: &SignerContex
     }
 }
 
-#[allow(clippy::too_many_arguments)]
+#[allow(clippy::too_many_arguments, dead_code)]
 pub fn mint_lease(
     signer: &SignerContext,
     license_id: &str,
@@ -111,6 +111,85 @@ pub fn mint_lease(
     issued_at: &str,
     expires_at: &str,
     updates_until: Option<String>,
+) -> Result<api_contracts::SignedLease> {
+    mint_lease_with_extras(
+        signer,
+        license_id,
+        activation_id,
+        product_code,
+        device_id,
+        issued_at,
+        expires_at,
+        &LeaseExtras {
+            features: Vec::new(),
+            updates_until,
+            allowed_channels: vec!["stable".into()],
+        },
+    )
+}
+
+#[derive(Clone, Default)]
+pub struct LeaseExtras {
+    pub features: Vec<String>,
+    pub updates_until: Option<String>,
+    pub allowed_channels: Vec<String>,
+}
+
+pub async fn load_lease_extras(db: &D1Database, license_id: &str) -> Result<LeaseExtras> {
+    let mut extras = LeaseExtras {
+        allowed_channels: vec!["stable".into()],
+        ..Default::default()
+    };
+    #[derive(Deserialize)]
+    struct Feat {
+        entitlement_code: String,
+    }
+    extras.features = db
+        .prepare("SELECT entitlement_code FROM license_entitlements WHERE license_id = ?1")
+        .bind(&[license_id.into()])?
+        .all()
+        .await?
+        .results::<Feat>()
+        .unwrap_or_default()
+        .into_iter()
+        .map(|f| f.entitlement_code)
+        .collect();
+    #[derive(Deserialize)]
+    struct Ue {
+        ends_at: Option<String>,
+        allowed_channels_json: Option<String>,
+    }
+    if let Some(ue) = db
+        .prepare(
+            "SELECT ends_at, allowed_channels_json FROM update_entitlements
+             WHERE license_id = ?1 AND status = 'active'
+             ORDER BY created_at DESC LIMIT 1",
+        )
+        .bind(&[license_id.into()])?
+        .first::<Ue>(None)
+        .await?
+    {
+        extras.updates_until = ue.ends_at;
+        if let Some(raw) = ue.allowed_channels_json.as_deref() {
+            if let Ok(ch) = serde_json::from_str::<Vec<String>>(raw) {
+                if !ch.is_empty() {
+                    extras.allowed_channels = ch;
+                }
+            }
+        }
+    }
+    Ok(extras)
+}
+
+pub fn mint_lease_with_extras(
+    signer: &SignerContext,
+    license_id: &str,
+    activation_id: &str,
+    product_code: &str,
+    device_id: &str,
+    issued_at: &str,
+    expires_at: &str,
+    extras: &LeaseExtras,
 ) -> Result<api_contracts::SignedLease> {
     let mut claims = LeaseClaims::new_v1(
         new_lease_id(),
@@ -123,7 +202,9 @@ pub fn mint_lease(
         expires_at,
         &signer.key_id,
     );
-    claims.updates_until = updates_until;
+    claims.features = extras.features.clone();
+    claims.updates_until = extras.updates_until.clone();
+    claims.allowed_channels = extras.allowed_channels.clone();
     sign_lease(&signer.keypair, &signer.key_id, claims).map_err(|e| Error::RustError(e.to_string()))
 }
 
