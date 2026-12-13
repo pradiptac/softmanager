@@ -11,7 +11,7 @@ use worker::*;
 use crate::admin_auth::require_permission;
 
 fn now_iso() -> String {
-    format!("{}", Date::now().as_millis())
+    crate::timefmt::now_iso()
 }
 
 fn new_id() -> String {

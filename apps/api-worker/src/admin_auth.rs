@@ -46,15 +46,15 @@ struct OkMessage {
 }
 
 fn now_ms() -> i64 {
-    Date::now().as_millis() as i64
-}
-
-fn format_iso(ms: i64) -> String {
-    format!("{ms}")
+    crate::timefmt::now_ms()
 }
 
 fn now_iso() -> String {
-    format_iso(now_ms())
+    crate::timefmt::now_iso()
+}
+
+fn format_iso(ms: i64) -> String {
+    crate::timefmt::ms_to_iso(ms)
 }
 
 fn error_response(status: u16, code: &str, message: &str, retryable: bool) -> Result<Response> {

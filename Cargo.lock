@@ -21,10 +21,12 @@ dependencies = [
  "domain",
  "entitlement-core",
  "hex",
+ "js-sys",
  "licensing-core",
  "serde",
  "serde_json",
  "update-core",
+ "wasm-bindgen",
  "worker",
  "worker-macros",
 ]

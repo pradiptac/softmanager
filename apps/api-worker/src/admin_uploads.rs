@@ -12,11 +12,11 @@ use worker::*;
 use crate::admin_auth::require_permission;
 
 fn now_ms() -> i64 {
-    Date::now().as_millis() as i64
+    crate::timefmt::now_ms()
 }
 
 fn now_iso() -> String {
-    format!("{}", now_ms())
+    crate::timefmt::now_iso()
 }
 
 fn new_id() -> String {

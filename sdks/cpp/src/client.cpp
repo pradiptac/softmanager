@@ -148,7 +148,8 @@ SignedLease SoftmanagerClient::validate_offline(int64_t now_ms) {
 UpdateCheckResponse SoftmanagerClient::check_update(const std::string& current_version,
                                                     const std::string& platform,
                                                     const std::string& architecture,
-                                                    const std::string& channel) {
+                                                    const std::string& channel,
+                                                    const std::string& installed_artifact_hash) {
   auto lease = store_->load();
   if (!lease) throw Error(ErrorCode::OfflineUnavailable, "no cached lease");
   nlohmann::json body = {{"product_code", config_.product_code},
@@ -158,6 +159,8 @@ UpdateCheckResponse SoftmanagerClient::check_update(const std::string& current_v
                          {"architecture", architecture},
                          {"channel", channel},
                          {"sdk_version", "0.1.0"}};
+  if (!installed_artifact_hash.empty())
+    body["installed_artifact_hash"] = installed_artifact_hash;
   auto raw = post_json("/api/v1/updates/check", body);
   auto j = nlohmann::json::parse(raw);
   UpdateCheckResponse out;
@@ -169,7 +172,20 @@ UpdateCheckResponse SoftmanagerClient::check_update(const std::string& current_v
     out.update_type = j["update_type"].get<std::string>();
   if (j.contains("release_id") && !j["release_id"].is_null())
     out.release_id = j["release_id"].get<std::string>();
+  if (j.contains("mandatory") && !j["mandatory"].is_null())
+    out.mandatory = j["mandatory"].get<bool>();
+  if (j.contains("minimum_supported_version") && !j["minimum_supported_version"].is_null())
+    out.minimum_supported_version = j["minimum_supported_version"].get<std::string>();
   return out;
+}
+
+void SoftmanagerClient::report_update_result(const std::string& release_id, const std::string& result) {
+  auto lease = store_->load();
+  if (!lease) throw Error(ErrorCode::OfflineUnavailable, "no cached lease");
+  nlohmann::json body = {{"activation_id", lease->claims.activation_id},
+                         {"release_id", release_id},
+                         {"result", result}};
+  post_json("/api/v1/client/update-result", body);
 }
 
 }  // namespace softmanager

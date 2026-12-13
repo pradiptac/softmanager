@@ -250,8 +250,44 @@ public sealed class UpdateCheckResponse
     [JsonPropertyName("patch_from_version")]
     public string? PatchFromVersion { get; set; }
 
+    [JsonPropertyName("mandatory")]
+    public bool? Mandatory { get; set; }
+
+    [JsonPropertyName("minimum_supported_version")]
+    public string? MinimumSupportedVersion { get; set; }
+
     [JsonPropertyName("server_time")]
     public string ServerTime { get; set; } = "";
+}
+
+public sealed class UpdateResultRequest
+{
+    [JsonPropertyName("activation_id")]
+    public string ActivationId { get; set; } = "";
+
+    [JsonPropertyName("release_id")]
+    public string ReleaseId { get; set; } = "";
+
+    [JsonPropertyName("result")]
+    public string Result { get; set; } = "";
+
+    [JsonPropertyName("from_version")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? FromVersion { get; set; }
+
+    [JsonPropertyName("to_version")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? ToVersion { get; set; }
+
+    [JsonPropertyName("error_code")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? ErrorCode { get; set; }
+}
+
+public sealed class UpdateResultResponse
+{
+    [JsonPropertyName("accepted")]
+    public bool Accepted { get; set; }
 }
 
 public sealed class DownloadAuthorizeRequest

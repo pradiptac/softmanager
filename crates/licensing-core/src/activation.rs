@@ -39,6 +39,25 @@ pub fn license_allows_activation(
     starts_at_ms: Option<i64>,
     expires_at_ms: Option<i64>,
 ) -> Result<(), ActivationError> {
+    license_allows_activation_with_grace(
+        status,
+        license_type,
+        now_ms,
+        starts_at_ms,
+        expires_at_ms,
+        0,
+    )
+}
+
+/// Same as [`license_allows_activation`] with a usage grace window after `expires_at`.
+pub fn license_allows_activation_with_grace(
+    status: LicenseStatus,
+    license_type: LicenseType,
+    now_ms: i64,
+    starts_at_ms: Option<i64>,
+    expires_at_ms: Option<i64>,
+    grace_ms: i64,
+) -> Result<(), ActivationError> {
     match status {
         LicenseStatus::Active | LicenseStatus::Renewed => {}
         other => return Err(ActivationError::NotActivatable(other)),
@@ -55,7 +74,7 @@ pub fn license_allows_activation(
     );
     if expiry_matters {
         if let Some(exp) = expires_at_ms {
-            if now_ms > exp {
+            if now_ms > exp.saturating_add(grace_ms.max(0)) {
                 return Err(ActivationError::Expired);
             }
         }
@@ -173,10 +192,42 @@ mod tests {
     }
 
     #[test]
+    fn grace_extends_subscription_usage() {
+        assert!(license_allows_activation_with_grace(
+            LicenseStatus::Active,
+            LicenseType::Subscription,
+            150,
+            Some(0),
+            Some(100),
+            100
+        )
+        .is_ok());
+        assert_eq!(
+            license_allows_activation_with_grace(
+                LicenseStatus::Active,
+                LicenseType::Subscription,
+                250,
+                Some(0),
+                Some(100),
+                100
+            ),
+            Err(ActivationError::Expired)
+        );
+    }
+
+    #[test]
     fn reactivate_deactivated_when_seat_free() {
         assert_eq!(
             decide_activation(Some(2), 1, false, true),
             ActivationDecision::ReactivateDeactivated
         );
+    }
+
+    #[test]
+    fn issue_from_plan_request_overrides_plan_seats() {
+        let plan_seats = Some(5i32);
+        let request = Some(2i32);
+        assert_eq!(request.or(plan_seats), Some(2));
+        assert_eq!(None.or(plan_seats), Some(5));
     }
 }

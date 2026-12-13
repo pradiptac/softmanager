@@ -49,6 +49,8 @@ struct UpdateCheckResponse {
   std::optional<std::string> target_version;
   std::optional<std::string> update_type;
   std::optional<std::string> release_id;
+  std::optional<bool> mandatory;
+  std::optional<std::string> minimum_supported_version;
   std::string server_time;
 };
 
@@ -66,7 +68,9 @@ class SoftmanagerClient {
   SignedLease validate_offline(int64_t now_ms);
   UpdateCheckResponse check_update(const std::string& current_version, const std::string& platform,
                                    const std::string& architecture,
-                                   const std::string& channel = "stable");
+                                   const std::string& channel = "stable",
+                                   const std::string& installed_artifact_hash = "");
+  void report_update_result(const std::string& release_id, const std::string& result);
 
  private:
   std::string post_json(const std::string& path, const nlohmann::json& body);

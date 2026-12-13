@@ -79,12 +79,22 @@ type DeactivateLicenseResponse struct {
 }
 
 type UpdateCheckRequest struct {
-	ProductCode    string `json:"product_code"`
-	Channel        string `json:"channel"`
-	Platform       string `json:"platform"`
-	Architecture   string `json:"architecture"`
-	CurrentVersion string `json:"current_version"`
-	ActivationID   string `json:"activation_id,omitempty"`
+	ProductCode            string `json:"product_code"`
+	Channel                string `json:"channel"`
+	Platform               string `json:"platform"`
+	Architecture           string `json:"architecture"`
+	CurrentVersion         string `json:"current_version"`
+	ActivationID           string `json:"activation_id,omitempty"`
+	InstalledArtifactHash  string `json:"installed_artifact_hash,omitempty"`
+}
+
+type UpdateResultRequest struct {
+	ActivationID string `json:"activation_id"`
+	ReleaseID    string `json:"release_id"`
+	Result       string `json:"result"`
+	FromVersion  string `json:"from_version,omitempty"`
+	ToVersion    string `json:"to_version,omitempty"`
+	ErrorCode    string `json:"error_code,omitempty"`
 }
 
 type AuthorizeDownloadRequest struct {

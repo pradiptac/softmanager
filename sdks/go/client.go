@@ -192,6 +192,24 @@ func (c *Client) CheckUpdate(ctx context.Context, req UpdateCheckRequest) (json.
 	return out, nil
 }
 
+func (c *Client) ReportUpdateResult(ctx context.Context, req UpdateResultRequest) (json.RawMessage, error) {
+	url := strings.TrimRight(c.cfg.BaseURL, "/") + "/api/v1/client/update-result"
+	if req.ActivationID == "" {
+		lease, err := c.store.Load()
+		if err != nil {
+			return nil, err
+		}
+		if lease != nil {
+			req.ActivationID = lease.Claims.ActivationID
+		}
+	}
+	var out json.RawMessage
+	if err := c.postJSON(ctx, url, req, &out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *Client) AuthorizeDownload(ctx context.Context, req AuthorizeDownloadRequest) (json.RawMessage, error) {
 	url := strings.TrimRight(c.cfg.BaseURL, "/") + "/api/v1/updates/download-authorize"
 	var out json.RawMessage

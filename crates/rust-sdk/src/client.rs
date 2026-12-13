@@ -1,8 +1,8 @@
 use api_contracts::{
     ActivateLicenseRequest, ActivateLicenseResponse, DeactivateLicenseRequest,
     DeactivateLicenseResponse, DeviceInfo, DownloadAuthorizeRequest, DownloadAuthorizeResponse,
-    SignedLease, UpdateCheckRequest, UpdateCheckResponse, ValidateLicenseRequest,
-    ValidateLicenseResponse,
+    SignedLease, UpdateCheckRequest, UpdateCheckResponse, UpdateResultRequest,
+    UpdateResultResponse, ValidateLicenseRequest, ValidateLicenseResponse,
 };
 use licensing_core::verify_lease;
 use reqwest::Client;
@@ -100,6 +100,7 @@ impl SoftmanagerClient {
             device: self.device.clone(),
             application_version: None,
             sdk_version: Some(env!("CARGO_PKG_VERSION").into()),
+            user_id: None,
         };
         let res: ActivateLicenseResponse = self.post_json_retry(&url, &body).await?;
         self.store.save(&res.lease)?;
@@ -114,6 +115,7 @@ impl SoftmanagerClient {
             lease_id: Some(lease.claims.lease_id.clone()),
             application_version: None,
             sdk_version: Some(env!("CARGO_PKG_VERSION").into()),
+            user_id: None,
         };
         let res: ValidateLicenseResponse = self.post_json_retry(&url, &body).await?;
         self.store.save(&res.lease)?;
@@ -139,6 +141,18 @@ impl SoftmanagerClient {
         architecture: &str,
         channel: &str,
     ) -> Result<UpdateCheckResponse, SdkError> {
+        self.check_update_hashed(current_version, platform, architecture, channel, None)
+            .await
+    }
+
+    pub async fn check_update_hashed(
+        &self,
+        current_version: &str,
+        platform: &str,
+        architecture: &str,
+        channel: &str,
+        installed_artifact_hash: Option<&str>,
+    ) -> Result<UpdateCheckResponse, SdkError> {
         let lease = self.store.load()?.ok_or(SdkError::OfflineUnavailable)?;
         let url = format!("{}/api/v1/updates/check", self.cfg.base_url);
         let body = UpdateCheckRequest {
@@ -148,8 +162,33 @@ impl SoftmanagerClient {
             platform: platform.into(),
             architecture: architecture.into(),
             channel: channel.into(),
-            installed_artifact_hash: None,
+            installed_artifact_hash: installed_artifact_hash.map(|s| s.to_string()),
             sdk_version: Some(env!("CARGO_PKG_VERSION").into()),
+        };
+        let res: UpdateCheckResponse = self.post_json_retry(&url, &body).await?;
+        if res.mandatory == Some(true) && res.update_available {
+            // Callers must apply this release; skipping is a policy violation.
+        }
+        Ok(res)
+    }
+
+    pub async fn report_update_result(
+        &self,
+        release_id: &str,
+        result: &str,
+        from_version: Option<&str>,
+        to_version: Option<&str>,
+        error_code: Option<&str>,
+    ) -> Result<UpdateResultResponse, SdkError> {
+        let lease = self.store.load()?.ok_or(SdkError::OfflineUnavailable)?;
+        let url = format!("{}/api/v1/client/update-result", self.cfg.base_url);
+        let body = UpdateResultRequest {
+            activation_id: lease.claims.activation_id.clone(),
+            release_id: release_id.into(),
+            result: result.into(),
+            from_version: from_version.map(|s| s.to_string()),
+            to_version: to_version.map(|s| s.to_string()),
+            error_code: error_code.map(|s| s.to_string()),
         };
         self.post_json_retry(&url, &body).await
     }
@@ -177,8 +216,9 @@ impl SoftmanagerClient {
                 "unknown signing key {}",
                 lease.claims.signing_key_id
             )))?;
-        let not_before = lease.claims.not_before.parse::<i64>().unwrap_or(0);
-        let expires = lease.claims.expires_at.parse::<i64>().unwrap_or(i64::MAX);
+        let not_before = licensing_core::parse_instant_ms(&lease.claims.not_before).unwrap_or(0);
+        let expires =
+            licensing_core::parse_instant_ms(&lease.claims.expires_at).unwrap_or(i64::MAX);
         if now_ms + OFFLINE_CLOCK_SKEW_MS < not_before {
             return Err(SdkError::Lease(licensing_core::LeaseError::NotBefore));
         }

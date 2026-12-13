@@ -39,6 +39,9 @@ pub struct CandidateRelease {
     pub channel_code: String,
     pub requires_update_entitlement: bool,
     pub rollout_percentage: i32,
+    pub mandatory: bool,
+    pub minimum_supported_version: Option<String>,
+    pub channel_active: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -114,19 +117,26 @@ pub fn select_release(
     if !input.product_matches {
         return Err(DeliveryError::NoEligibleRelease);
     }
-    if !channel_allowed(input.allowed_channels, input.requested_channel)
-        && !input.allowed_channels.is_empty()
-    {
-        // Empty allowed list is treated as deny-all for updates.
-        return Err(DeliveryError::ChannelDenied);
-    }
     if input.allowed_channels.is_empty() {
         return Err(DeliveryError::ChannelDenied);
     }
 
-    let mut best: Option<CandidateRelease> = None;
+    let effective_channel = if input.allowed_channels.len() == 1 {
+        input.allowed_channels[0].as_str()
+    } else {
+        input.requested_channel
+    };
+    if !channel_allowed(input.allowed_channels, effective_channel) {
+        return Err(DeliveryError::ChannelDenied);
+    }
+
+    let mut blocked_for_entitlement = false;
+    let mut pool: Vec<&CandidateRelease> = Vec::new();
     for c in candidates {
         if !client_visible(c.status) {
+            continue;
+        }
+        if !c.channel_active {
             continue;
         }
         if !c.platform.eq_ignore_ascii_case(input.requested_platform) {
@@ -138,28 +148,67 @@ pub fn select_release(
         {
             continue;
         }
-        if !c.channel_code.eq_ignore_ascii_case(input.requested_channel) {
-            continue;
-        }
-        if compare_versions(&c.version, input.current_version) != std::cmp::Ordering::Greater {
-            continue;
-        }
-        if c.requires_update_entitlement && !input.updates_allowed {
+        if !c.channel_code.eq_ignore_ascii_case(effective_channel) {
             continue;
         }
         if !in_rollout(input.activation_id, c.rollout_percentage) {
             continue;
         }
-        match &best {
-            None => best = Some(c.clone()),
-            Some(b) if compare_versions(&c.version, &b.version) == std::cmp::Ordering::Greater => {
-                best = Some(c.clone());
+        if c.requires_update_entitlement && !input.updates_allowed {
+            blocked_for_entitlement = true;
+            continue;
+        }
+        pool.push(c);
+    }
+
+    if pool.is_empty() {
+        if blocked_for_entitlement {
+            return Err(DeliveryError::UpdatesNotEntitled);
+        }
+        return Err(DeliveryError::NoEligibleRelease);
+    }
+
+    fn newer(a: &CandidateRelease, b: &CandidateRelease) -> bool {
+        compare_versions(&a.version, &b.version) == std::cmp::Ordering::Greater
+    }
+
+    let below_floor = |c: &CandidateRelease| {
+        c.minimum_supported_version
+            .as_deref()
+            .map(|min| compare_versions(input.current_version, min) == std::cmp::Ordering::Less)
+            .unwrap_or(false)
+    };
+
+    let mut forced: Option<&CandidateRelease> = None;
+    for c in &pool {
+        if c.mandatory
+            && compare_versions(&c.version, input.current_version) == std::cmp::Ordering::Greater
+            || below_floor(c)
+        {
+            match forced {
+                None => forced = Some(*c),
+                Some(b) if newer(c, b) => forced = Some(*c),
+                _ => {}
             }
+        }
+    }
+    if let Some(c) = forced {
+        return Ok(c.clone());
+    }
+
+    let mut best: Option<&CandidateRelease> = None;
+    for c in &pool {
+        if compare_versions(&c.version, input.current_version) != std::cmp::Ordering::Greater {
+            continue;
+        }
+        match best {
+            None => best = Some(*c),
+            Some(b) if newer(c, b) => best = Some(*c),
             _ => {}
         }
     }
 
-    best.ok_or(DeliveryError::NoEligibleRelease)
+    best.cloned().ok_or(DeliveryError::NoEligibleRelease)
 }
 
 /// Re-check before minting a download URL for a known published file.
@@ -240,6 +289,9 @@ mod tests {
             channel_code: "stable".into(),
             requires_update_entitlement: true,
             rollout_percentage: pct,
+            mandatory: false,
+            minimum_supported_version: None,
+            channel_active: true,
         }
     }
 
@@ -277,9 +329,9 @@ mod tests {
 
     #[test]
     fn wrong_channel_denied() {
-        let ch = vec!["stable".into()];
+        let ch = vec!["stable".into(), "beta".into()];
         let mut input = base_input(&ch, "act-1", "1.0.0");
-        input.requested_channel = "beta";
+        input.requested_channel = "nightly";
         assert_eq!(
             select_release(&input, &[cand("2.0.0", 100)]).unwrap_err(),
             DeliveryError::ChannelDenied
@@ -293,8 +345,41 @@ mod tests {
         input.updates_allowed = false;
         assert_eq!(
             select_release(&input, &[cand("2.0.0", 100)]).unwrap_err(),
+            DeliveryError::UpdatesNotEntitled
+        );
+    }
+
+    #[test]
+    fn pin_single_channel_ignores_request() {
+        let ch = vec!["beta".into()];
+        let mut input = base_input(&ch, "act-1", "1.0.0");
+        input.requested_channel = "stable";
+        let mut c = cand("2.0.0", 100);
+        c.channel_code = "beta".into();
+        let got = select_release(&input, &[c]).unwrap();
+        assert_eq!(got.channel_code, "beta");
+    }
+
+    #[test]
+    fn frozen_channel_skipped() {
+        let ch = vec!["stable".into()];
+        let input = base_input(&ch, "act-1", "1.0.0");
+        let mut c = cand("2.0.0", 100);
+        c.channel_active = false;
+        assert_eq!(
+            select_release(&input, &[c]).unwrap_err(),
             DeliveryError::NoEligibleRelease
         );
+    }
+
+    #[test]
+    fn mandatory_selected_when_newer() {
+        let ch = vec!["stable".into()];
+        let input = base_input(&ch, "act-1", "1.0.0");
+        let mut c = cand("1.5.0", 100);
+        c.mandatory = true;
+        let got = select_release(&input, &[c]).unwrap();
+        assert_eq!(got.version, "1.5.0");
     }
 
     #[test]

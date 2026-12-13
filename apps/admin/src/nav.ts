@@ -69,6 +69,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { to: '/uploads', label: 'Uploads', icon: IconUpload },
       { to: '/channels', label: 'Channels', icon: IconTable },
       { to: '/releases', label: 'Releases', icon: IconRelease },
+      { to: '/update-results', label: 'Update results', icon: IconDiag },
       { to: '/signing-keys', label: 'Signing keys', icon: IconShield },
     ],
   },

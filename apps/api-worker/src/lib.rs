@@ -17,7 +17,9 @@ mod admin_uploads;
 mod client_licenses;
 mod client_updates;
 mod cors;
+mod expire_licenses;
 mod lease_signing;
+mod timefmt;
 
 use api_contracts::HealthResponse;
 use crypto_core::{sha256_hex, verify, KeyPair};
@@ -101,6 +103,7 @@ async fn fetch(req: Request, env: Env, _ctx: Context) -> Result<Response> {
         .post_async("/api/v1/admin/platforms", admin_ops::create_platform)
         .get_async("/api/v1/admin/license-plans", admin_ops::list_plans)
         .post_async("/api/v1/admin/license-plans", admin_ops::create_plan)
+        .post_async("/api/v1/admin/license-plans/:id", admin_ops::update_plan)
         .get_async("/api/v1/admin/customers", admin_catalog::list_customers)
         .post_async("/api/v1/admin/customers", admin_catalog::create_customer)
         .get_async("/api/v1/admin/licenses", admin_licenses::list_licenses)
@@ -122,6 +125,26 @@ async fn fetch(req: Request, env: Env, _ctx: Context) -> Result<Response> {
             "/api/v1/admin/licenses/:id/renew",
             admin_licenses::renew_license,
         )
+        .post_async(
+            "/api/v1/admin/licenses/:id/entitlements",
+            admin_licenses::replace_entitlements,
+        )
+        .post_async(
+            "/api/v1/admin/licenses/:id/update-entitlement",
+            admin_licenses::patch_update_entitlement,
+        )
+        .post_async(
+            "/api/v1/admin/licenses/:id/transfer",
+            admin_licenses::transfer_license,
+        )
+        .get_async(
+            "/api/v1/admin/licenses/:id/events",
+            admin_licenses::list_license_events,
+        )
+        .post_async(
+            "/api/v1/admin/licenses/expire-reconcile",
+            admin_licenses::expire_reconcile,
+        )
         .get_async(
             "/api/v1/admin/activations",
             admin_activations::list_activations,
@@ -129,6 +152,10 @@ async fn fetch(req: Request, env: Env, _ctx: Context) -> Result<Response> {
         .post_async(
             "/api/v1/admin/activations/:id/deactivate",
             admin_activations::admin_deactivate,
+        )
+        .post_async(
+            "/api/v1/admin/activations/:id/transfer",
+            admin_activations::transfer_device,
         )
         .post_async("/api/v1/licenses/activate", client_licenses::activate)
         .post_async("/api/v1/licenses/validate", client_licenses::validate)
@@ -185,6 +212,10 @@ async fn fetch(req: Request, env: Env, _ctx: Context) -> Result<Response> {
         )
         .get_async("/api/v1/admin/channels", admin_releases::list_channels)
         .post_async("/api/v1/admin/channels", admin_ops::create_channel)
+        .post_async(
+            "/api/v1/admin/channels/:id/status",
+            admin_ops::set_channel_status,
+        )
         .get_async("/api/v1/admin/admins", admin_ops::list_admins)
         .post_async("/api/v1/admin/admins", admin_ops::create_admin)
         .get_async("/api/v1/admin/roles", admin_ops::list_roles)
@@ -218,6 +249,14 @@ async fn fetch(req: Request, env: Env, _ctx: Context) -> Result<Response> {
         .post_async(
             "/api/v1/admin/releases/:id/rollback",
             admin_releases::rollback_release,
+        )
+        .post_async(
+            "/api/v1/admin/releases/:id/rollout",
+            admin_releases::set_rollout,
+        )
+        .get_async(
+            "/api/v1/admin/update-results",
+            admin_licenses::list_update_results,
         )
         .get_async("/poc/d1", |req, ctx| async move {
             if !poc_enabled(&ctx.env) {
@@ -316,6 +355,11 @@ async fn fetch(req: Request, env: Env, _ctx: Context) -> Result<Response> {
         .run(req, env.clone())
         .await?;
     cors::apply_cors_origin(&origin, &env, res)
+}
+
+#[event(scheduled)]
+pub async fn scheduled(_event: ScheduledEvent, env: Env, _ctx: ScheduleContext) {
+    let _ = expire_licenses::run(&env).await;
 }
 
 #[derive(serde::Deserialize)]

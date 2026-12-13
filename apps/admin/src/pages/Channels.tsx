@@ -129,6 +129,31 @@ export function ChannelsPage() {
           onClick: () => setOpen(true),
           disabled: !me?.can_write_releases,
         }}
+        rowActions={(r) => (
+          <div className="row-actions">
+            <button
+              type="button"
+              disabled={!me?.can_write_releases}
+              onClick={async () => {
+                const next = r.status === 'active' ? 'inactive' : 'active'
+                const res = await apiJson(`/api/v1/admin/channels/${r.id}/status`, {
+                  method: 'POST',
+                  body: JSON.stringify({ status: next }),
+                })
+                setMessage(
+                  res.ok
+                    ? next === 'inactive'
+                      ? 'Channel frozen (inactive)'
+                      : 'Channel active'
+                    : errMessage(res.data, res.status),
+                )
+                await load()
+              }}
+            >
+              {r.status === 'active' ? 'Freeze' : 'Unfreeze'}
+            </button>
+          </div>
+        )}
       />
       <CreateDialog
         title="New release channel"
