@@ -2,7 +2,8 @@ const SDKS = [
   {
     id: 'rust',
     name: 'Rust',
-    description: 'Activate, validate, offline leases, and update helpers for Rust desktop apps.',
+    description:
+      'Self-contained workspace: rust-sdk plus api-contracts, crypto-core, domain, licensing-core, and update-core. Activate, validate, offline leases, and update check/download.',
     href: '/sdk/softmanager-sdk-rust.zip',
     docs: 'https://github.com/pradiptac/softmanager/blob/main/docs/SDK_RUST.md',
     source: 'https://github.com/pradiptac/softmanager/tree/main/crates/rust-sdk',
