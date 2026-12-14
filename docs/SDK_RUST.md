@@ -1,6 +1,6 @@
 # Rust SDK (Phase 9)
 
-Crate: `crates/rust-sdk`.
+Crate: `crates/rust-sdk` (depends on `api-contracts`, `crypto-core`, `domain`, `licensing-core`, `update-core`).
 
 ## Capabilities
 
@@ -12,6 +12,42 @@ Crate: `crates/rust-sdk`.
 | Entitlement view | Features / channels / `updates_until` from lease |
 | Updates / download | `check_update` + `authorize_download`; `updates::apply_or_fallback` for `sm-delta-v1` |
 
+## Get the SDK
+
+### Admin ZIP (recommended for offline / vendoring)
+
+**Admin → Developers → SDK downloads → Rust.** The archive is a **self-contained Cargo workspace** that includes `rust-sdk` **and** the five sibling crates. Unzip and:
+
+```bash
+cargo check -p rust-sdk
+LICENSE_KEY=… API_BASE=https://api.iotware.store PRODUCT_CODE=YOUR_PRODUCT \
+  cargo run -p rust-sdk --example sample_activate
+```
+
+Path dependency from your app:
+
+```toml
+[dependencies]
+rust-sdk = { path = "../softmanager-sdk-rust/crates/rust-sdk" }
+```
+
+### Git dependency (no ZIP)
+
+```toml
+[dependencies]
+rust-sdk = { git = "https://github.com/pradiptac/softmanager.git" }
+```
+
+Cargo clones the monorepo and resolves the workspace path crates.
+
+### Monorepo checkout
+
+```bash
+git clone https://github.com/pradiptac/softmanager.git
+cd softmanager
+cargo check -p rust-sdk
+```
+
 ## Usage
 
 ```rust
@@ -20,7 +56,7 @@ use std::sync::Arc;
 
 let device = device_info("my-device", "fingerprint-material", None, None, None);
 let mut client = SoftmanagerClient::new(
-    ClientConfig::new("https://softmanager-api.example", "REMOTEDESK"),
+    ClientConfig::new("https://api.iotware.store", "REMOTEDESK"),
     device,
     Arc::new(MemoryLeaseStore::default()),
 )?;
@@ -28,6 +64,8 @@ client.refresh_public_keys().await?;
 client.activate("PRODUCT-XXXX-...")?;
 client.validate_offline(server_time_ms)?;
 ```
+
+API bases: production `https://api.iotware.store`, staging `https://api-staging.iotware.store`.
 
 Sample: `cargo run -p rust-sdk --example sample_activate` with `LICENSE_KEY` and optional `API_BASE` / `PRODUCT_CODE`.
 

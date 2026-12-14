@@ -1,7 +1,7 @@
 //! Sample: activate → offline validate → show entitlements.
 //!
 //! ```text
-//! LICENSE_KEY=... API_BASE=https://softmanager-api.technoware.workers.dev \
+//! LICENSE_KEY=... API_BASE=https://api.iotware.store \
 //!   cargo run -p rust-sdk --example sample_activate
 //! ```
 
@@ -10,8 +10,7 @@ use std::sync::Arc;
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let base = std::env::var("API_BASE")
-        .unwrap_or_else(|_| "https://softmanager-api.technoware.workers.dev".into());
+    let base = std::env::var("API_BASE").unwrap_or_else(|_| "https://api.iotware.store".into());
     let key = std::env::var("LICENSE_KEY").map_err(|_| "set LICENSE_KEY")?;
     let product = std::env::var("PRODUCT_CODE").unwrap_or_else(|_| "REMOTEDESK".into());
 

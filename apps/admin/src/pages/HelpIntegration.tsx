@@ -14,7 +14,10 @@ export function HelpIntegrationPage() {
         </p>
         <ul className="list">
           <li>
-            <span>Rust — <code>crates/rust-sdk</code></span>
+            <span>
+              Rust — ZIP includes <code>rust-sdk</code> plus sibling crates (or{' '}
+              <code>git = &quot;https://github.com/pradiptac/softmanager.git&quot;</code>)
+            </span>
             <Link to="/sdks">Download</Link>
           </li>
           <li>

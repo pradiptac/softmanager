@@ -6,12 +6,18 @@ How to embed Softmanager licensing and updates into a company desktop product.
 
 | Language | Path | Docs |
 | --- | --- | --- |
-| Rust | `crates/rust-sdk` | [SDK_RUST.md](./SDK_RUST.md) |
+| Rust | `crates/rust-sdk` (+ sibling crates) | [SDK_RUST.md](./SDK_RUST.md) |
 | Go | `sdks/go` | [SDK_GO.md](./SDK_GO.md) |
 | C# / .NET 8 | `sdks/csharp` | [SDK_CSHARP.md](./SDK_CSHARP.md) |
 | C++17 | `sdks/cpp` | [SDK_CPP.md](./SDK_CPP.md) |
 
 Download ZIPs from **Admin → Developers → SDK downloads**, or clone the repository.
+
+**Rust note:** the downloadable ZIP is a mini-workspace that includes `rust-sdk` and its path dependencies (`api-contracts`, `crypto-core`, `domain`, `licensing-core`, `update-core`). Alternatively:
+
+```toml
+rust-sdk = { git = "https://github.com/pradiptac/softmanager.git" }
+```
 
 Point the client at the environment API base:
 
