@@ -631,6 +631,10 @@ components:
       properties:
         admin_user_id: { type: string }
         mfa_required: { type: boolean }
+        mfa_setup_required: { type: boolean }
+        mfa_token:
+          type: string
+          description: Short-lived MFA challenge token when mfa_required is true
         session_expires_at: { type: string, format: date-time }
     AdminChangePasswordRequest:
       type: object
@@ -673,6 +677,9 @@ components:
       required: [code]
       properties:
         code: { type: string }
+        mfa_token:
+          type: string
+          description: Challenge token from login; preferred over softmanager_session cookie
     CreateProductRequest:
       type: object
       required: [product_code, name]

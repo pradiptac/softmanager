@@ -16,6 +16,10 @@ pub struct AdminLoginResponse {
     /// Privileged admin must enroll TOTP before other admin APIs (when REQUIRE_ADMIN_MFA=1).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub mfa_setup_required: bool,
+    /// Short-lived MFA challenge token when `mfa_required` is true.
+    /// Prefer this over the session cookie for cross-origin admin SPAs (pages.dev ↔ API).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub mfa_token: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub session_expires_at: Option<String>,
 }
@@ -23,6 +27,9 @@ pub struct AdminLoginResponse {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AdminMfaVerifyRequest {
     pub code: String,
+    /// Challenge token from login (`mfa_token`). Falls back to the session cookie when omitted.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mfa_token: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
