@@ -57,6 +57,37 @@ fn format_iso(ms: i64) -> String {
     crate::timefmt::ms_to_iso(ms)
 }
 
+fn parse_ms(raw: &str) -> Option<i64> {
+    crate::timefmt::parse_ms(raw)
+}
+
+/// Cross-origin admin SPA (e.g. `*.pages.dev` → `api*.iotware.store`) needs
+/// `SameSite=None; Secure` or the browser will withhold `softmanager_session`.
+fn set_session_cookie(res: &mut Response, value: &str, max_age_secs: i64) -> Result<()> {
+    res.headers_mut().set(
+        "Set-Cookie",
+        &format!(
+            "{SESSION_COOKIE}={value}; HttpOnly; Secure; Path=/; SameSite=None; Max-Age={max_age_secs}"
+        ),
+    )?;
+    Ok(())
+}
+
+fn clear_session_cookie(res: &mut Response) -> Result<()> {
+    set_session_cookie(res, "", 0)
+}
+
+fn cookie_value(req: &Request, name: &str) -> Result<String> {
+    let cookie = req.headers().get("Cookie")?.unwrap_or_default();
+    let prefix = format!("{name}=");
+    Ok(cookie
+        .split(';')
+        .map(str::trim)
+        .find_map(|part| part.strip_prefix(&prefix))
+        .unwrap_or("")
+        .to_string())
+}
+
 fn error_response(status: u16, code: &str, message: &str, retryable: bool) -> Result<Response> {
     let res = Response::from_json(&ApiErrorBody {
         error: ApiErrorDetail {
@@ -158,32 +189,27 @@ pub async fn login(mut req: Request, ctx: RouteContext<()>) -> Result<Response> 
         let challenge_hash = hash_session_token(&challenge);
         let now = now_ms();
         let exp = now + 300_000;
-        let _ = db
-            .prepare(
-                "INSERT INTO mfa_challenges (id, admin_user_id, token_hash, expires_at, created_at)
-                 VALUES (?1, ?2, ?3, ?4, ?5)",
-            )
-            .bind(&[
-                new_session_token().unwrap_or_else(|_| "mfa".into()).into(),
-                user.id.clone().into(),
-                challenge_hash.into(),
-                format_iso(exp).into(),
-                format_iso(now).into(),
-            ])?
-            .run()
-            .await;
+        db.prepare(
+            "INSERT INTO mfa_challenges (id, admin_user_id, token_hash, expires_at, created_at)
+             VALUES (?1, ?2, ?3, ?4, ?5)",
+        )
+        .bind(&[
+            new_session_token().unwrap_or_else(|_| "mfa".into()).into(),
+            user.id.clone().into(),
+            challenge_hash.into(),
+            format_iso(exp).into(),
+            format_iso(now).into(),
+        ])?
+        .run()
+        .await?;
         let mut res = Response::from_json(&AdminLoginResponse {
             admin_user_id: user.id,
             mfa_required: true,
             mfa_setup_required: false,
+            mfa_token: Some(challenge.clone()),
             session_expires_at: None,
         })?;
-        res.headers_mut().set(
-            "Set-Cookie",
-            &format!(
-                "{SESSION_COOKIE}={challenge}; HttpOnly; Secure; Path=/; SameSite=Strict; Max-Age=300"
-            ),
-        )?;
+        set_session_cookie(&mut res, &challenge, 300)?;
         return Ok(res);
     }
 
@@ -260,14 +286,10 @@ async fn issue_session(
         admin_user_id: admin_user_id.into(),
         mfa_required: false,
         mfa_setup_required,
+        mfa_token: None,
         session_expires_at: Some(format_iso(expires_ms)),
     })?;
-    res.headers_mut().set(
-        "Set-Cookie",
-        &format!(
-            "{SESSION_COOKIE}={token}; HttpOnly; Secure; Path=/; SameSite=Strict; Max-Age={SESSION_TTL_SECS}"
-        ),
-    )?;
+    set_session_cookie(&mut res, &token, SESSION_TTL_SECS)?;
     Ok(res)
 }
 
@@ -380,13 +402,30 @@ fn urlencoding_minimal(s: &str) -> String {
 
 pub async fn mfa_verify(mut req: Request, ctx: RouteContext<()>) -> Result<Response> {
     let db = ctx.env.d1("DB")?;
-    let body: AdminMfaVerifyRequest = req.json().await?;
-    let cookie = req.headers().get("Cookie")?.unwrap_or_default();
-    let pending = cookie
-        .split(';')
+    let body: AdminMfaVerifyRequest = match req.json().await {
+        Ok(b) => b,
+        Err(_) => {
+            return error_response(
+                400,
+                "VALIDATION_FAILED",
+                "Request body must include code.",
+                false,
+            );
+        }
+    };
+    // Prefer body token (cross-origin SPA); fall back to cookie when present.
+    let from_body = body
+        .mfa_token
+        .as_deref()
         .map(str::trim)
-        .find_map(|part| part.strip_prefix(&format!("{SESSION_COOKIE}=")))
+        .filter(|t| !t.is_empty())
         .unwrap_or("");
+    let from_cookie = cookie_value(&req, SESSION_COOKIE)?;
+    let pending = if !from_body.is_empty() {
+        from_body
+    } else {
+        from_cookie.as_str()
+    };
     // Reject empty and legacy predictable mfa:{user_id} cookies.
     if pending.is_empty() || pending.starts_with("mfa:") {
         return error_response(401, "UNAUTHORIZED", "MFA session missing.", false);
@@ -406,7 +445,7 @@ pub async fn mfa_verify(mut req: Request, ctx: RouteContext<()>) -> Result<Respo
     let Some(challenge) = challenge else {
         return error_response(401, "UNAUTHORIZED", "MFA session missing.", false);
     };
-    let exp = challenge.expires_at.parse::<i64>().unwrap_or(0);
+    let exp = parse_ms(&challenge.expires_at).unwrap_or(0);
     if exp < now_ms() {
         let _ = db
             .prepare("DELETE FROM mfa_challenges WHERE token_hash = ?1")
@@ -456,10 +495,7 @@ pub async fn logout(req: Request, ctx: RouteContext<()>) -> Result<Response> {
     let mut res = Response::from_json(&OkMessage {
         status: "logged_out",
     })?;
-    res.headers_mut().set(
-        "Set-Cookie",
-        &format!("{SESSION_COOKIE}=; HttpOnly; Secure; Path=/; SameSite=Strict; Max-Age=0"),
-    )?;
+    clear_session_cookie(&mut res)?;
     Ok(res)
 }
 
@@ -513,20 +549,11 @@ struct MfaFlag {
 }
 
 async fn load_session(db: &D1Database, req: &Request) -> Result<Option<SessionRow>> {
-    let cookie = req.headers().get("Cookie")?.unwrap_or_default();
-    let token = cookie
-        .split(';')
-        .map(str::trim)
-        .find_map(|part| part.strip_prefix(&format!("{SESSION_COOKIE}=")))
-        .map(str::to_string);
-    let Some(token) = token else {
-        return Ok(None);
-    };
-    if token.starts_with("mfa:") {
+    let token = cookie_value(req, SESSION_COOKIE)?;
+    if token.is_empty() || token.starts_with("mfa:") {
         return Ok(None);
     }
     let token_hash = hash_session_token(&token);
-    let now = now_iso();
     let session = db
         .prepare(
             "SELECT id, admin_user_id, expires_at, revoked_at FROM admin_sessions
@@ -538,9 +565,11 @@ async fn load_session(db: &D1Database, req: &Request) -> Result<Option<SessionRo
     let Some(session) = session else {
         return Ok(None);
     };
-    if session.revoked_at.is_some() || session.expires_at < now {
+    let exp = parse_ms(&session.expires_at).unwrap_or(0);
+    if session.revoked_at.is_some() || exp < now_ms() {
         return Ok(None);
     }
+    let now = now_iso();
     let _ = db
         .prepare("UPDATE admin_sessions SET last_seen_at = ?1 WHERE id = ?2")
         .bind(&[now.into(), session.id.clone().into()])?
@@ -838,7 +867,7 @@ pub async fn reset_password(mut req: Request, ctx: RouteContext<()>) -> Result<R
             false,
         );
     }
-    let exp = row.expires_at.parse::<i64>().unwrap_or(0);
+    let exp = parse_ms(&row.expires_at).unwrap_or(0);
     if exp < now_ms() {
         return error_response(
             401,
@@ -883,10 +912,7 @@ pub async fn reset_password(mut req: Request, ctx: RouteContext<()>) -> Result<R
     let mut res = Response::from_json(&OkMessage {
         status: "password_reset",
     })?;
-    res.headers_mut().set(
-        "Set-Cookie",
-        &format!("{SESSION_COOKIE}=; HttpOnly; Secure; Path=/; SameSite=Strict; Max-Age=0"),
-    )?;
+    clear_session_cookie(&mut res)?;
     Ok(res)
 }
 

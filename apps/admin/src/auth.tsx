@@ -38,6 +38,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [mfaSetupRequired, setMfaSetupRequired] = useState(false)
   const [mfaSecret, setMfaSecret] = useState<string | null>(null)
   const [mfaOtpauth, setMfaOtpauth] = useState<string | null>(null)
+  const [mfaToken, setMfaToken] = useState<string | null>(null)
 
   const refresh = useCallback(async () => {
     const res = await apiJson<Me>('/api/v1/admin/auth/me')
@@ -52,9 +53,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const login = useCallback(
     async (email: string, password: string): Promise<LoginResult> => {
       setMessage('')
+      setMfaToken(null)
       const res = await apiJson<{
         mfa_required?: boolean
         mfa_setup_required?: boolean
+        mfa_token?: string
       }>('/api/v1/admin/auth/login', {
         method: 'POST',
         body: JSON.stringify({ email, password }),
@@ -63,7 +66,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setMessage(errMessage(res.data, res.status))
         return 'error'
       }
-      if (res.data?.mfa_required) return 'mfa'
+      if (res.data?.mfa_required) {
+        setMfaToken(res.data.mfa_token ?? null)
+        return 'mfa'
+      }
       if (res.data?.mfa_setup_required) {
         setMfaSetupRequired(true)
         await refresh()
@@ -80,16 +86,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setMessage('')
       const res = await apiJson('/api/v1/admin/auth/mfa/verify', {
         method: 'POST',
-        body: JSON.stringify({ code }),
+        body: JSON.stringify({
+          code,
+          ...(mfaToken ? { mfa_token: mfaToken } : {}),
+        }),
       })
       if (!res.ok) {
         setMessage(errMessage(res.data, res.status))
         return false
       }
+      setMfaToken(null)
       await refresh()
       return true
     },
-    [refresh],
+    [refresh, mfaToken],
   )
 
   const startMfaSetup = useCallback(async () => {
@@ -135,6 +145,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setMfaSetupRequired(false)
     setMfaSecret(null)
     setMfaOtpauth(null)
+    setMfaToken(null)
   }, [])
 
   const value = useMemo(

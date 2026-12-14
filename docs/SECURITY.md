@@ -13,7 +13,7 @@
 | Control | Implementation |
 | --- | --- |
 | Passwords | Argon2id via `auth-core` (`hash_password` / `verify_password`) |
-| Sessions | Opaque token in `HttpOnly; Secure; SameSite=Strict` cookie `softmanager_session`; only SHA-256 hash stored in `admin_sessions` |
+| Sessions | Opaque token in `HttpOnly; Secure; SameSite=None` cookie `softmanager_session` (cross-origin admin SPA); only SHA-256 hash stored in `admin_sessions`. MFA login also returns a short-lived `mfa_token` in the JSON body for verify when cookies are withheld. |
 | MFA | TOTP (RFC 6238) when `admin_users.mfa_enabled=1`; secret in `mfa_secret` (never returned to clients) |
 | Login rate limit | `login_attempts` table — 10 failures / 15 minutes / email |
 | RBAC | Role codes → permission codes; `auth_core::has_permission`; enforced in handlers via `require_permission` |
