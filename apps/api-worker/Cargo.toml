@@ -17,6 +17,7 @@ domain = { path = "../../crates/domain" }
 entitlement-core = { path = "../../crates/entitlement-core" }
 licensing-core = { path = "../../crates/licensing-core" }
 update-core = { path = "../../crates/update-core" }
+futures-util = "0.3"
 hex = "0.4"
 js-sys = "0.3"
 serde = { workspace = true }

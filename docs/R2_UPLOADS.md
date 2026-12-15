@@ -23,13 +23,37 @@ Never put R2 secrets in the admin SPA.
 
 ## CORS (presigned browser PUT)
 
-On the R2 bucket, allow the admin origin:
+**Required.** Without bucket CORS, the admin SPA’s direct `PUT` to `*.r2.cloudflarestorage.com` stalls or fails with a network error (the authorize step still succeeds).
+
+On each artifacts bucket, allow the matching admin origin:
 
 - Methods: `PUT`, `GET`, `HEAD`
-- Headers: `Content-Type`, `Authorization` (if used)
+- Headers: `content-type`
 - Max age: short (e.g. 3600)
 
+Example (`wrangler r2 bucket cors set <bucket> --file cors.json`):
+
+```json
+{
+  "rules": [
+    {
+      "allowed": {
+        "origins": ["https://admin.iotware.store"],
+        "methods": ["GET", "PUT", "HEAD"],
+        "headers": ["content-type"]
+      },
+      "exposeHeaders": ["ETag", "etag"],
+      "maxAgeSeconds": 3600
+    }
+  ]
+}
+```
+
+Staging uses `https://admin-staging.iotware.store` against `softmanager-staging-artifacts`.
+
 Worker-mode uploads same-origin to the API host and do not need R2 CORS.
+
+`complete` stream-hashes the R2 object (does not buffer the full installer in Worker memory).
 
 ## Orphans
 

@@ -63,6 +63,28 @@ pub fn sha256_hex(data: &[u8]) -> String {
     hex::encode(digest)
 }
 
+/// Incremental SHA-256 for streaming large R2 objects without buffering them.
+#[derive(Default)]
+pub struct Sha256Hasher {
+    inner: Sha256,
+}
+
+impl Sha256Hasher {
+    pub fn new() -> Self {
+        Self {
+            inner: Sha256::new(),
+        }
+    }
+
+    pub fn update(&mut self, data: &[u8]) {
+        self.inner.update(data);
+    }
+
+    pub fn finalize_hex(self) -> String {
+        hex::encode(self.inner.finalize())
+    }
+}
+
 /// Fill `buf` with cryptographically secure random bytes.
 pub fn fill_random(buf: &mut [u8]) -> Result<(), getrandom::Error> {
     getrandom::getrandom(buf)
@@ -95,6 +117,13 @@ mod tests {
         // echo -n "abc" | sha256sum
         assert_eq!(
             sha256_hex(b"abc"),
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        );
+        let mut h = Sha256Hasher::new();
+        h.update(b"a");
+        h.update(b"bc");
+        assert_eq!(
+            h.finalize_hex(),
             "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
         );
     }
