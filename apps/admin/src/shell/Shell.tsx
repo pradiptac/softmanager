@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../auth'
 import { CommandPalette, GlobalSearchButton } from '../components/table'
@@ -48,7 +48,29 @@ export function Shell() {
   const [expanded, setExpanded] = useState<Record<string, boolean>>(loadExpanded)
   const [flyoutId, setFlyoutId] = useState<string | null>(null)
   const [cmdkOpen, setCmdkOpen] = useState(false)
+  const flyoutLeaveTimer = useRef<number | null>(null)
   const crumbs = useMemo(() => crumbsForPath(location.pathname), [location.pathname])
+
+  function clearFlyoutLeaveTimer() {
+    if (flyoutLeaveTimer.current != null) {
+      window.clearTimeout(flyoutLeaveTimer.current)
+      flyoutLeaveTimer.current = null
+    }
+  }
+
+  function openFlyout(id: string) {
+    clearFlyoutLeaveTimer()
+    setFlyoutId(id)
+  }
+
+  function scheduleCloseFlyout(id: string) {
+    clearFlyoutLeaveTimer()
+    // Short grace period so diagonal moves into the submenu don't dismiss it.
+    flyoutLeaveTimer.current = window.setTimeout(() => {
+      setFlyoutId((cur) => (cur === id ? null : cur))
+      flyoutLeaveTimer.current = null
+    }, 160)
+  }
 
   useEffect(() => {
     localStorage.setItem(SIDEBAR_KEY, rail ? '1' : '0')
@@ -59,12 +81,18 @@ export function Shell() {
   }, [expanded])
 
   useEffect(() => {
-    if (!rail) setFlyoutId(null)
+    if (!rail) {
+      clearFlyoutLeaveTimer()
+      setFlyoutId(null)
+    }
   }, [rail])
 
   useEffect(() => {
+    clearFlyoutLeaveTimer()
     setFlyoutId(null)
   }, [location.pathname])
+
+  useEffect(() => () => clearFlyoutLeaveTimer(), [])
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -148,8 +176,8 @@ export function Shell() {
       <div
         key={group.id}
         className={`nav-block rail-group${active ? ' has-active' : ''}${showFlyout ? ' flyout-open' : ''}`}
-        onMouseEnter={() => setFlyoutId(group.id)}
-        onMouseLeave={() => setFlyoutId((cur) => (cur === group.id ? null : cur))}
+        onMouseEnter={() => openFlyout(group.id)}
+        onMouseLeave={() => scheduleCloseFlyout(group.id)}
       >
         <button
           type="button"
