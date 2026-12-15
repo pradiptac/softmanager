@@ -11,9 +11,8 @@ use worker::*;
 
 use crate::admin_auth::require_permission;
 use crate::expire_licenses;
+use crate::secrets::license_key_pepper;
 use crate::timefmt::{add_days_iso, now_iso};
-
-const DEFAULT_DEV_PEPPER: &str = "softmanager-dev-pepper-change-me";
 
 fn now_iso_local() -> String {
     now_iso()
@@ -31,13 +30,8 @@ fn new_id() -> String {
     )
 }
 
-fn pepper(env: &Env) -> Vec<u8> {
-    env.secret("LICENSE_KEY_PEPPER")
-        .ok()
-        .map(|s| s.to_string())
-        .or_else(|| env.var("LICENSE_KEY_PEPPER").ok().map(|v| v.to_string()))
-        .unwrap_or_else(|| DEFAULT_DEV_PEPPER.to_string())
-        .into_bytes()
+fn pepper(env: &Env) -> Result<Vec<u8>> {
+    license_key_pepper(env)
 }
 
 async fn audit(
@@ -328,7 +322,7 @@ pub async fn issue_license(mut req: Request, ctx: RouteContext<()>) -> Result<Re
 
     let plaintext =
         generate_license_key(&product.product_code).map_err(|e| Error::RustError(e.to_string()))?;
-    let pepper_bytes = pepper(&ctx.env);
+    let pepper_bytes = pepper(&ctx.env)?;
     let key_hash = hash_license_key(&pepper_bytes, &plaintext);
     let hint = hint_from_key(&plaintext);
     let id = new_id();

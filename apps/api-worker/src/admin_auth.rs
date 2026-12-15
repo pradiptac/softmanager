@@ -17,6 +17,7 @@ const SESSION_COOKIE: &str = "softmanager_session";
 const SESSION_TTL_SECS: i64 = 60 * 60 * 12;
 const LOGIN_WINDOW_SECS: i64 = 15 * 60;
 const LOGIN_MAX_FAILURES: i64 = 10;
+const MFA_MAX_FAILURES: i64 = 8;
 const RESET_TOKEN_TTL_SECS: i64 = 60 * 60;
 const FORGOT_WINDOW_SECS: i64 = 60 * 60;
 const FORGOT_MAX_PER_WINDOW: i64 = 5;
@@ -24,7 +25,6 @@ const FORGOT_MAX_PER_WINDOW: i64 = 5;
 #[derive(Deserialize)]
 struct AdminRow {
     id: String,
-    #[allow(dead_code)]
     email: String,
     password_hash: String,
     status: String,
@@ -182,9 +182,8 @@ pub async fn login(mut req: Request, ctx: RouteContext<()>) -> Result<Response> 
         return error_response(401, "UNAUTHORIZED", "Invalid credentials.", false);
     }
 
-    let _ = record_login_attempt(&db, &email, true).await;
-
     if user.mfa_enabled != 0 {
+        // Do not count password success until MFA completes (see mfa_verify).
         let challenge = new_session_token().map_err(|e| Error::RustError(e.to_string()))?;
         let challenge_hash = hash_session_token(&challenge);
         let now = now_ms();
@@ -212,6 +211,8 @@ pub async fn login(mut req: Request, ctx: RouteContext<()>) -> Result<Response> 
         set_session_cookie(&mut res, &challenge, 300)?;
         return Ok(res);
     }
+
+    let _ = record_login_attempt(&db, &email, true).await;
 
     let mut setup_required = false;
     if require_admin_mfa(&ctx.env) {
@@ -436,9 +437,14 @@ pub async fn mfa_verify(mut req: Request, ctx: RouteContext<()>) -> Result<Respo
     struct Challenge {
         admin_user_id: String,
         expires_at: String,
+        #[serde(default)]
+        failed_attempts: i64,
     }
     let challenge = db
-        .prepare("SELECT admin_user_id, expires_at FROM mfa_challenges WHERE token_hash = ?1")
+        .prepare(
+            "SELECT admin_user_id, expires_at, IFNULL(failed_attempts, 0) AS failed_attempts
+             FROM mfa_challenges WHERE token_hash = ?1",
+        )
         .bind(&[token_hash.clone().into()])?
         .first::<Challenge>(None)
         .await?;
@@ -453,6 +459,19 @@ pub async fn mfa_verify(mut req: Request, ctx: RouteContext<()>) -> Result<Respo
             .run()
             .await;
         return error_response(401, "UNAUTHORIZED", "MFA session expired.", false);
+    }
+    if challenge.failed_attempts >= MFA_MAX_FAILURES {
+        let _ = db
+            .prepare("DELETE FROM mfa_challenges WHERE token_hash = ?1")
+            .bind(&[token_hash.clone().into()])?
+            .run()
+            .await;
+        return error_response(
+            429,
+            "RATE_LIMITED",
+            "Too many MFA attempts. Sign in again.",
+            true,
+        );
     }
 
     let user = db
@@ -474,6 +493,25 @@ pub async fn mfa_verify(mut req: Request, ctx: RouteContext<()>) -> Result<Respo
     };
     let now_secs = Date::now().as_millis() / 1000;
     if !verify_totp(secret, body.code.trim(), now_secs).unwrap_or(false) {
+        let next = challenge.failed_attempts + 1;
+        if next >= MFA_MAX_FAILURES {
+            let _ = db
+                .prepare("DELETE FROM mfa_challenges WHERE token_hash = ?1")
+                .bind(&[token_hash.into()])?
+                .run()
+                .await;
+            return error_response(
+                429,
+                "RATE_LIMITED",
+                "Too many MFA attempts. Sign in again.",
+                true,
+            );
+        }
+        let _ = db
+            .prepare("UPDATE mfa_challenges SET failed_attempts = ?1 WHERE token_hash = ?2")
+            .bind(&[(next as f64).into(), token_hash.into()])?
+            .run()
+            .await;
         return error_response(401, "UNAUTHORIZED", "Invalid MFA code.", false);
     }
     let _ = db
@@ -481,6 +519,7 @@ pub async fn mfa_verify(mut req: Request, ctx: RouteContext<()>) -> Result<Respo
         .bind(&[token_hash.into()])?
         .run()
         .await;
+    let _ = record_login_attempt(&db, &user.email, true).await;
     issue_session(&db, &user.id, false).await
 }
 
@@ -944,20 +983,33 @@ pub async fn require_permission(
             )
         })
     {
-        if let Ok(stmt) = db
+        // Fail closed: any lookup error or missing row blocks privileged APIs.
+        let mfa_row = match db
             .prepare("SELECT mfa_enabled FROM admin_users WHERE id = ?1")
             .bind(&[session.admin_user_id.clone().into()])
         {
-            if let Ok(Some(row)) = stmt.first::<MfaFlag>(None).await {
-                if row.mfa_enabled == 0 {
-                    return Err(error_response(
-                        403,
-                        "MFA_SETUP_REQUIRED",
-                        "Enroll MFA via /api/v1/admin/auth/mfa/setup before using admin APIs.",
-                        false,
-                    )
-                    .unwrap());
-                }
+            Ok(stmt) => stmt.first::<MfaFlag>(None).await,
+            Err(_) => {
+                return Err(
+                    error_response(500, "INTERNAL", "MFA enrollment lookup failed.", true).unwrap(),
+                )
+            }
+        };
+        match mfa_row {
+            Ok(Some(row)) if row.mfa_enabled != 0 => {}
+            Ok(Some(_)) | Ok(None) => {
+                return Err(error_response(
+                    403,
+                    "MFA_SETUP_REQUIRED",
+                    "Enroll MFA via /api/v1/admin/auth/mfa/setup before using admin APIs.",
+                    false,
+                )
+                .unwrap())
+            }
+            Err(_) => {
+                return Err(
+                    error_response(500, "INTERNAL", "MFA enrollment lookup failed.", true).unwrap(),
+                )
             }
         }
     }

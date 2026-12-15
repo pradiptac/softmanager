@@ -63,7 +63,8 @@ export function ForgotPasswordPage() {
         {resetToken ? (
           <div className="stack" style={{ marginTop: '0.75rem' }}>
             <p className="muted">
-              One-time reset token (shown because email delivery is not configured yet):
+              One-time reset token (local/dev only — staging and production deliver resets
+              out-of-band):
             </p>
             <button
               type="button"
@@ -74,6 +75,11 @@ export function ForgotPasswordPage() {
               Continue to set a new password
             </button>
           </div>
+        ) : message ? (
+          <p className="muted" style={{ marginTop: '0.75rem' }}>
+            If email delivery is not configured, ask an operator to run the admin bootstrap
+            break-glass script or deliver the reset token out-of-band.
+          </p>
         ) : null}
         <p className="muted" style={{ marginTop: '1rem' }}>
           <Link to="/login">Back to sign in</Link>

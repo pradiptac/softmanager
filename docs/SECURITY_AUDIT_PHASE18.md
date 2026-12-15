@@ -24,7 +24,7 @@ Do not treat this document as a complete third-party penetration test.
 
 ### Critical
 
-_None open after Phase 18 fixes._
+_None open after Phase 18 fixes._ Follow-up hardening (2026-12-15 security re-audit): removed `PASSWORD_RESET_RETURN_TOKEN` from staging/production vars; fail-closed lease seed + license pepper; MFA gate fail-closed; MFA verify attempt budget.
 
 ### High (fixed in this phase)
 
@@ -41,7 +41,7 @@ _None open after Phase 18 fixes._
 | M2 | `update-result` accepts any caller with a valid activation id | Accepted; low impact (telemetry) |
 | M3 | Updater CLI trusts local request JSON; mitigated by path allowlist, no command execution | Accepted; tighten with Unix socket + peer credential later |
 | M4 | Dev seed admin password documented in repo | Expected for PoC; must not ship to production |
-| M5 | No Worker-level CORS allowlist documented for production admin origin | Track for Phase 19; SameSite=Strict cookies reduce CSRF risk |
+| M5 | Cross-origin admin uses `SameSite=None` + CORS `ALLOWED_ORIGINS` (not SameSite=Strict) | Mitigated by exact-origin CORS; residual CSRF risk if an allowed origin is XSS'd |
 | M6 | Download Worker-mode proxies bytes (size-capped); prefer R2 SigV4 GET in production | Documented in UPDATES.md |
 
 ### Low

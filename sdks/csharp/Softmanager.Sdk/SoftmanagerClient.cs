@@ -129,8 +129,8 @@ public sealed class SoftmanagerClient : IDisposable
         if (!_publicKeys.TryGetValue(lease.Claims.SigningKeyId, out var pk))
             throw new SoftmanagerException(SoftmanagerError.Config, $"unknown signing key {lease.Claims.SigningKeyId}");
 
-        if (!long.TryParse(lease.Claims.NotBefore, out var notBefore)) notBefore = 0;
-        if (!long.TryParse(lease.Claims.ExpiresAt, out var expires)) expires = long.MaxValue;
+        var notBefore = Instant.ParseMs(lease.Claims.NotBefore) ?? 0;
+        var expires = Instant.ParseMs(lease.Claims.ExpiresAt) ?? long.MaxValue;
         if (nowMs + OfflineClockSkewMs < notBefore)
             throw new SoftmanagerException(SoftmanagerError.LeaseNotBefore, "lease not yet valid");
         if (nowMs > expires + _options.OfflineGraceMs)

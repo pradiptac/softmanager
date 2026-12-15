@@ -20,6 +20,10 @@ migrations_dir = "../../database/migrations"
 binding = "ARTIFACTS"
 bucket_name = "softmanager-poc-artifacts"
 
+# Local/PoC only — never set on staging or production.
+[vars]
+ALLOW_DEV_SECRET_FALLBACK = "1"
+
 # ---------------------------------------------------------------------------
 # Explicit environments — separate D1 / R2 / secrets / signing keys per env.
 # Replace placeholder IDs before deploying staging/production.
@@ -28,6 +32,9 @@ bucket_name = "softmanager-poc-artifacts"
 [env.development]
 name = "softmanager-api-dev"
 workers_dev = true
+
+[env.development.vars]
+ALLOW_DEV_SECRET_FALLBACK = "1"
 
 [[env.development.d1_databases]]
 binding = "DB"
@@ -50,8 +57,8 @@ crons = ["15 * * * *"]
 [env.staging.vars]
 ALLOWED_ORIGINS = "https://admin-staging.iotware.store,https://softmanager-admin-staging.pages.dev"
 LEASE_SIGNING_KEY_ID = "lease-signing-staging-1"
-# Until email delivery is wired, return one-time reset tokens in forgot-password responses.
-PASSWORD_RESET_RETURN_TOKEN = "1"
+# Do not set PASSWORD_RESET_RETURN_TOKEN or ALLOW_DEV_SECRET_FALLBACK on staging.
+# Password reset tokens must be delivered out-of-band (mailer/webhook), not in JSON.
 
 [[env.staging.d1_databases]]
 binding = "DB"
@@ -74,10 +81,8 @@ crons = ["15 * * * *"]
 REQUIRE_ADMIN_MFA = "1"
 ALLOWED_ORIGINS = "https://admin.iotware.store,https://softmanager-admin-prod.pages.dev"
 LEASE_SIGNING_KEY_ID = "lease-signing-prod-1"
-# Until email delivery is wired, return one-time reset tokens in forgot-password responses.
-# Disable once a mailer/webhook is configured.
-PASSWORD_RESET_RETURN_TOKEN = "1"
-# Never set ALLOW_POC_ROUTES in production.
+# Never set ALLOW_POC_ROUTES, ALLOW_DEV_SECRET_FALLBACK, or PASSWORD_RESET_RETURN_TOKEN
+# in production. Reset tokens must not appear in API responses.
 
 [[env.production.d1_databases]]
 binding = "DB"

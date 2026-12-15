@@ -25,8 +25,8 @@ public static class LeaseVerifier
             (lease.Claims.ProductCode != expectedProductCode || lease.Claims.Audience != expectedProductCode))
             throw new SoftmanagerException(SoftmanagerError.LeaseWrongProduct, "product mismatch");
 
-        if (!long.TryParse(lease.Claims.NotBefore, out var notBefore)) notBefore = 0;
-        if (!long.TryParse(lease.Claims.ExpiresAt, out var expires)) expires = long.MaxValue;
+        var notBefore = Instant.ParseMs(lease.Claims.NotBefore) ?? 0;
+        var expires = Instant.ParseMs(lease.Claims.ExpiresAt) ?? long.MaxValue;
         if (nowMs < notBefore)
             throw new SoftmanagerException(SoftmanagerError.LeaseNotBefore, "lease not yet valid");
         if (nowMs > expires)

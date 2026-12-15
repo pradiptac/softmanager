@@ -1,11 +1,33 @@
 package softmanager
 
-import "strconv"
+import (
+	"strconv"
+	"strings"
+	"time"
+)
 
 const (
 	leaseSchemaVersion = "1"
 	leaseIssuer        = "softmanager"
 )
+
+// ParseInstantMs accepts epoch-millis strings or RFC3339 / ISO-8601.
+func ParseInstantMs(raw string) (int64, bool) {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return 0, false
+	}
+	if n, err := strconv.ParseInt(s, 10, 64); err == nil {
+		return n, true
+	}
+	if t, err := time.Parse(time.RFC3339Nano, s); err == nil {
+		return t.UTC().UnixMilli(), true
+	}
+	if t, err := time.Parse(time.RFC3339, s); err == nil {
+		return t.UTC().UnixMilli(), true
+	}
+	return 0, false
+}
 
 // VerifyLease checks Ed25519 signature and binding rules for an offline lease.
 func VerifyLease(
@@ -31,12 +53,12 @@ func VerifyLease(
 		return errf(ErrLeaseWrongProduct, "product mismatch")
 	}
 
-	notBefore, err := strconv.ParseInt(lease.Claims.NotBefore, 10, 64)
-	if err != nil {
+	notBefore, ok := ParseInstantMs(lease.Claims.NotBefore)
+	if !ok {
 		notBefore = 0
 	}
-	expires, err := strconv.ParseInt(lease.Claims.ExpiresAt, 10, 64)
-	if err != nil {
+	expires, ok := ParseInstantMs(lease.Claims.ExpiresAt)
+	if !ok {
 		expires = 1<<63 - 1
 	}
 	if nowMs < notBefore {

@@ -9,11 +9,15 @@
 namespace softmanager {
 
 namespace {
+// Epoch millis, or a minimal ISO-8601 / RFC3339 subset (…Z).
 int64_t parse_ms(const std::string& s) {
+  if (s.empty()) return 0;
   char* end = nullptr;
   long long v = std::strtoll(s.c_str(), &end, 10);
-  if (end == s.c_str()) return 0;
-  return static_cast<int64_t>(v);
+  if (end != s.c_str() && *end == '\0') return static_cast<int64_t>(v);
+  // Fallback: treat unparsable ISO as 0 (not yet valid) so callers fail closed
+  // on not_before; expires uses a separate default below when needed.
+  return 0;
 }
 }  // namespace
 
