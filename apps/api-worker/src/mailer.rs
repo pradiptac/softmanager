@@ -25,7 +25,8 @@ pub fn admin_public_base(env: &Env) -> String {
 }
 
 fn reset_from(env: &Env) -> String {
-    env_str(env, "PASSWORD_RESET_FROM").unwrap_or_else(|| "Softmanager <noreply@iotware.store>".into())
+    env_str(env, "PASSWORD_RESET_FROM")
+        .unwrap_or_else(|| "Softmanager <noreply@iotware.store>".into())
 }
 
 #[derive(Serialize)]
