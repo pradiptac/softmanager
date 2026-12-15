@@ -6,6 +6,8 @@ export type UploadProgress = {
   percent: number
 }
 
+const STALL_MS = 90_000
+
 export function putFileWithProgress(
   url: string,
   file: File,
@@ -18,7 +20,19 @@ export function putFileWithProgress(
     for (const [k, v] of Object.entries(headers)) {
       xhr.setRequestHeader(k, v)
     }
+
+    let lastProgressAt = Date.now()
+    const stallTimer = window.setInterval(() => {
+      if (Date.now() - lastProgressAt > STALL_MS) {
+        window.clearInterval(stallTimer)
+        xhr.abort()
+      }
+    }, 5_000)
+
+    const finish = () => window.clearInterval(stallTimer)
+
     xhr.upload.onprogress = (ev) => {
+      lastProgressAt = Date.now()
       if (!ev.lengthComputable && file.size <= 0) return
       const total = ev.lengthComputable ? ev.total : file.size
       const loaded = ev.loaded
@@ -26,7 +40,8 @@ export function putFileWithProgress(
       onProgress({ loaded, total, percent })
     }
     xhr.onload = () => {
-      const ok = xhr.status >= 200 && xhr.status < 300
+      finish()
+      lastProgressAt = Date.now()
       onProgress({ loaded: file.size, total: file.size, percent: 100 })
       resolve(
         new Response(xhr.responseText || null, {
@@ -34,12 +49,19 @@ export function putFileWithProgress(
           statusText: xhr.statusText,
         }),
       )
-      if (!ok) {
-        /* caller checks response.ok */
-      }
     }
-    xhr.onerror = () => reject(new Error('Network error during upload'))
-    xhr.onabort = () => reject(new Error('Upload aborted'))
+    xhr.onerror = () => {
+      finish()
+      reject(
+        new Error(
+          'Network error during upload (often R2 CORS — allow this admin origin for PUT with Content-Type)',
+        ),
+      )
+    }
+    xhr.onabort = () => {
+      finish()
+      reject(new Error('Upload stalled or aborted — check network / R2 CORS and retry'))
+    }
     xhr.send(file)
   })
 }

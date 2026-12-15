@@ -135,6 +135,8 @@ export function UploadsPage() {
     const session = auth.data
     setPhase('uploading')
     setPercent(0)
+    setLoaded(0)
+    setTotal(file.size)
 
     try {
       if (session.mode === 'presigned' && session.upload_url) {
@@ -158,6 +160,15 @@ export function UploadsPage() {
           return
         }
       } else if (session.worker_upload_path && session.upload_token) {
+        if (file.size > 100 * 1024 * 1024) {
+          setBusy(false)
+          resetProgress()
+          setMessage(
+            'File exceeds Worker 100 MiB limit. Configure R2 S3 API credentials for presigned uploads.',
+          )
+          await load()
+          return
+        }
         const put = await putFileWithProgress(
           `${API_BASE}${session.worker_upload_path}`,
           file,

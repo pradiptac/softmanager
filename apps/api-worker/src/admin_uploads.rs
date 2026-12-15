@@ -1,7 +1,8 @@
 //! Admin artifact upload authorize / put / complete (Phase 10).
 
 use auth_core::{hash_session_token, new_session_token};
-use crypto_core::{presign_r2_url, sha256_hex, R2PresignConfig};
+use crypto_core::{presign_r2_url, sha256_hex, R2PresignConfig, Sha256Hasher};
+use futures_util::StreamExt;
 use serde::{Deserialize, Serialize};
 use update_core::{
     assert_authorize_with_limit, assert_can_accept_bytes, build_object_key, decide_complete,
@@ -323,11 +324,25 @@ pub async fn complete_upload(req: Request, ctx: RouteContext<()>) -> Result<Resp
     let exists = object.is_some();
     let (actual_size, actual_sha) = if let Some(obj) = object {
         let size = obj.size();
+        // Stream-hash so large installers do not OOM / hang the Worker on complete.
         let body = obj
             .body()
             .ok_or_else(|| Error::RustError("missing body".into()))?;
-        let bytes = body.bytes().await?;
-        (Some(size), Some(sha256_hex(&bytes)))
+        let mut stream = body.stream()?;
+        let mut hasher = Sha256Hasher::new();
+        let mut hashed: u64 = 0;
+        while let Some(chunk) = stream.next().await {
+            let chunk = chunk?;
+            hashed = hashed.saturating_add(chunk.len() as u64);
+            hasher.update(&chunk);
+        }
+        if hashed != size {
+            return Response::error(
+                format!("size mismatch while hashing: got {hashed}, expected {size}"),
+                400,
+            );
+        }
+        (Some(size), Some(hasher.finalize_hex()))
     } else {
         (None, None)
     };
