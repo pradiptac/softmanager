@@ -53,12 +53,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         ..Default::default()
     };
 
-    let policy = MaintenancePolicy::new(
-        version,
-        std::env::consts::OS,
-        std::env::consts::ARCH,
-    )
-    .channel(std::env::var("CHANNEL").unwrap_or_else(|_| "stable".into()));
+    let policy = MaintenancePolicy::new(version, std::env::consts::OS, std::env::consts::ARCH)
+        .channel(std::env::var("CHANNEL").unwrap_or_else(|_| "stable".into()));
 
     // Simulate launch + a few timer ticks (intervals shortened via env for demos).
     let ticks: u32 = std::env::var("TICKS")
