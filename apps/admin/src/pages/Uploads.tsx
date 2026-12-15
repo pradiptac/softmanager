@@ -13,6 +13,9 @@ import {
   type FilterDef,
 } from '../components/table'
 import { API_BASE, type Product, type UploadItem } from '../types'
+import { formatBytes, putFileWithProgress } from '../uploadProgress'
+
+type Phase = 'idle' | 'authorizing' | 'uploading' | 'verifying'
 
 export function UploadsPage() {
   const { me } = useAuth()
@@ -23,6 +26,10 @@ export function UploadsPage() {
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
   const [open, setOpen] = useState(false)
+  const [phase, setPhase] = useState<Phase>('idle')
+  const [percent, setPercent] = useState(0)
+  const [loaded, setLoaded] = useState(0)
+  const [total, setTotal] = useState(0)
   const canWrite = !!(me?.can_write_releases || me?.can_write_products)
 
   const load = useCallback(async () => {
@@ -37,6 +44,13 @@ export function UploadsPage() {
   useEffect(() => {
     void load()
   }, [load])
+
+  function resetProgress() {
+    setPhase('idle')
+    setPercent(0)
+    setLoaded(0)
+    setTotal(0)
+  }
 
   async function purgeIds(ids: string[], clear: () => void) {
     if (!ids.length) return
@@ -90,6 +104,11 @@ export function UploadsPage() {
     if (!file || !productId) return
     setMessage('')
     setBusy(true)
+    setPhase('authorizing')
+    setPercent(0)
+    setLoaded(0)
+    setTotal(file.size)
+
     const auth = await apiJson<{
       mode?: string
       upload_url?: string
@@ -108,48 +127,78 @@ export function UploadsPage() {
     })
     if (!auth.ok || !auth.data) {
       setBusy(false)
+      resetProgress()
       setMessage(`Authorize failed: ${errMessage(auth.data, auth.status)}`)
       return
     }
+
     const session = auth.data
-    if (session.mode === 'presigned' && session.upload_url) {
-      const put = await fetch(session.upload_url, {
-        method: 'PUT',
-        headers: { 'content-type': file.type || 'application/octet-stream' },
-        body: file,
-      })
-      if (!put.ok) {
-        setBusy(false)
-        setMessage(
-          `Direct R2 PUT failed (${put.status}). Check R2 bucket CORS for this admin origin.`,
+    setPhase('uploading')
+    setPercent(0)
+
+    try {
+      if (session.mode === 'presigned' && session.upload_url) {
+        const put = await putFileWithProgress(
+          session.upload_url,
+          file,
+          { 'content-type': file.type || 'application/octet-stream' },
+          (p) => {
+            setLoaded(p.loaded)
+            setTotal(p.total)
+            setPercent(p.percent)
+          },
         )
-        await load()
+        if (!put.ok) {
+          setBusy(false)
+          resetProgress()
+          setMessage(
+            `Direct R2 PUT failed (${put.status}). Check R2 bucket CORS for this admin origin.`,
+          )
+          await load()
+          return
+        }
+      } else if (session.worker_upload_path && session.upload_token) {
+        const put = await putFileWithProgress(
+          `${API_BASE}${session.worker_upload_path}`,
+          file,
+          { Authorization: `Bearer ${session.upload_token}` },
+          (p) => {
+            setLoaded(p.loaded)
+            setTotal(p.total)
+            setPercent(p.percent)
+          },
+        )
+        if (!put.ok) {
+          setBusy(false)
+          resetProgress()
+          setMessage(
+            `Worker upload failed (${put.status}). Large files need R2 presign credentials.`,
+          )
+          await load()
+          return
+        }
+      } else {
+        setBusy(false)
+        resetProgress()
+        setMessage('Authorize response missing upload mode')
         return
       }
-    } else if (session.worker_upload_path && session.upload_token) {
-      const put = await fetch(`${API_BASE}${session.worker_upload_path}`, {
-        method: 'PUT',
-        headers: { Authorization: `Bearer ${session.upload_token}` },
-        body: file,
-      })
-      if (!put.ok) {
-        setBusy(false)
-        setMessage(
-          `Worker upload failed (${put.status}). Large files need R2 presign credentials.`,
-        )
-        await load()
-        return
-      }
-    } else {
+    } catch (err) {
       setBusy(false)
-      setMessage('Authorize response missing upload mode')
+      resetProgress()
+      setMessage(err instanceof Error ? err.message : 'Upload failed')
+      await load()
       return
     }
+
+    setPhase('verifying')
+    setPercent(100)
     const done = await apiJson<{ object_key?: string; sha256?: string }>(
       `/api/v1/admin/uploads/${session.upload_id}/complete`,
       { method: 'POST' },
     )
     setBusy(false)
+    resetProgress()
     if (!done.ok) {
       setMessage(`Complete failed: ${errMessage(done.data, done.status)}`)
       await load()
@@ -208,6 +257,24 @@ export function UploadsPage() {
     ['orphaned', 'failed', 'expired'].includes(u.status),
   ).length
 
+  const phaseLabel =
+    phase === 'authorizing'
+      ? 'Authorizing…'
+      : phase === 'uploading'
+        ? 'Uploading…'
+        : phase === 'verifying'
+          ? 'Verifying checksum…'
+          : null
+
+  const submitLabel =
+    phase === 'authorizing'
+      ? 'Authorizing…'
+      : phase === 'uploading'
+        ? `Uploading ${percent}%`
+        : phase === 'verifying'
+          ? 'Verifying…'
+          : 'Upload & verify'
+
   return (
     <>
       <ResourceTable
@@ -222,7 +289,10 @@ export function UploadsPage() {
         hideImport
         primaryAction={{
           label: 'New upload',
-          onClick: () => setOpen(true),
+          onClick: () => {
+            resetProgress()
+            setOpen(true)
+          },
           disabled: !canWrite || busy,
         }}
         selectionActions={
@@ -259,9 +329,14 @@ export function UploadsPage() {
       <CreateDialog
         title="Upload artifact"
         open={open}
-        onClose={() => setOpen(false)}
+        onClose={() => {
+          if (busy) return
+          resetProgress()
+          setOpen(false)
+        }}
         onSubmit={onUpload}
-        submitLabel={busy ? 'Uploading…' : 'Upload & verify'}
+        submitLabel={submitLabel}
+        busy={busy}
       >
         <p className="muted">
           Server-generated R2 keys; verify checksum before release attach. Large installers need
@@ -269,7 +344,12 @@ export function UploadsPage() {
         </p>
         <label>
           Product
-          <select value={productId} onChange={(e) => setProductId(e.target.value)} required>
+          <select
+            value={productId}
+            onChange={(e) => setProductId(e.target.value)}
+            required
+            disabled={busy}
+          >
             <option value="">Product…</option>
             {products.map((p) => (
               <option key={p.id} value={p.id}>
@@ -280,8 +360,52 @@ export function UploadsPage() {
         </label>
         <label>
           File
-          <input type="file" onChange={(e) => setFile(e.target.files?.[0] ?? null)} required />
+          <input
+            type="file"
+            onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+            required
+            disabled={busy}
+          />
         </label>
+        {file && !busy ? (
+          <p className="muted upload-file-meta">
+            {file.name} · {formatBytes(file.size)}
+          </p>
+        ) : null}
+        {phase !== 'idle' ? (
+          <div className="upload-progress" aria-live="polite">
+            <div className="upload-progress-meta">
+              <span>{phaseLabel}</span>
+              <span className="tabular-nums">
+                {phase === 'uploading'
+                  ? `${formatBytes(loaded)} / ${formatBytes(total)} · ${percent}%`
+                  : phase === 'verifying'
+                    ? '100%'
+                    : '—'}
+              </span>
+            </div>
+            <div
+              className={`upload-progress-track${phase === 'uploading' ? ' active' : ''}${phase === 'verifying' ? ' verifying' : ''}`}
+              role="progressbar"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={phase === 'authorizing' ? 0 : percent}
+              aria-label="Upload progress"
+            >
+              <div
+                className="upload-progress-fill"
+                style={{
+                  width:
+                    phase === 'authorizing'
+                      ? '18%'
+                      : phase === 'verifying'
+                        ? '100%'
+                        : `${percent}%`,
+                }}
+              />
+            </div>
+          </div>
+        ) : null}
       </CreateDialog>
     </>
   )

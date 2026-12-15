@@ -30,7 +30,7 @@ export function CreateDialog({
       >
         {children}
         <div className="drawer-actions">
-          <button type="button" className="btn-chrome" onClick={onClose}>
+          <button type="button" className="btn-chrome" onClick={onClose} disabled={busy}>
             Cancel
           </button>
           <button type="submit" className="btn-primary" disabled={busy}>
