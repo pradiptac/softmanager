@@ -2,7 +2,7 @@
 
 use api_contracts::{
     CreateCustomerRequest, CreateProductRequest, CustomerResponse, PageMeta, ProductListResponse,
-    ProductResponse,
+    ProductResponse, UpdateCustomerRequest,
 };
 use auth_core::new_session_token;
 use serde::{Deserialize, Serialize};
@@ -314,6 +314,96 @@ pub async fn create_customer(mut req: Request, ctx: RouteContext<()>) -> Result<
         updated_at: now,
     })?;
     Ok(res.with_status(201))
+}
+
+pub async fn update_customer(mut req: Request, ctx: RouteContext<()>) -> Result<Response> {
+    let db = ctx.env.d1("DB")?;
+    let session = match require_permission(&db, &req, &ctx.env, "licenses.write").await {
+        Ok(s) => s,
+        Err(res) => return Ok(res),
+    };
+    let id = ctx.param("id").cloned().unwrap_or_default();
+    if id.is_empty() {
+        return Response::error("customer id required", 400);
+    }
+    let body: UpdateCustomerRequest = match req.json().await {
+        Ok(b) => b,
+        Err(_) => return Response::error("validation failed", 400),
+    };
+    if body.company_name.trim().is_empty() {
+        return Response::error("company_name is required", 400);
+    }
+    let email = body.email.trim().to_ascii_lowercase();
+    if email.is_empty() {
+        return Response::error("email is required", 400);
+    }
+    if !email.contains('@') || email.len() < 3 {
+        return Response::error("email is invalid", 400);
+    }
+    let status = body
+        .status
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or("active");
+    if !matches!(status, "active" | "inactive") {
+        return Response::error("status must be active or inactive", 400);
+    }
+
+    #[derive(Deserialize)]
+    struct Existing {
+        id: String,
+        customer_code: String,
+        created_at: String,
+    }
+    let Some(existing) = db
+        .prepare("SELECT id, customer_code, created_at FROM customers WHERE id = ?1")
+        .bind(&[id.clone().into()])?
+        .first::<Existing>(None)
+        .await?
+    else {
+        return Response::error("customer not found", 404);
+    };
+
+    let now = now_iso();
+    db.prepare(
+        "UPDATE customers
+         SET company_name = ?1, contact_name = ?2, email = ?3, phone = ?4, notes = ?5,
+             status = ?6, updated_at = ?7
+         WHERE id = ?8",
+    )
+    .bind(&[
+        body.company_name.trim().into(),
+        body.contact_name.clone().unwrap_or_default().into(),
+        email.clone().into(),
+        body.phone.clone().unwrap_or_default().into(),
+        body.notes.clone().unwrap_or_default().into(),
+        status.into(),
+        now.clone().into(),
+        existing.id.clone().into(),
+    ])?
+    .run()
+    .await?;
+
+    let _ = audit(
+        &db,
+        &session.admin_user_id,
+        "customer.update",
+        "customer",
+        &existing.id,
+    )
+    .await;
+
+    Response::from_json(&CustomerResponse {
+        id: domain::EntityId(existing.id),
+        customer_code: existing.customer_code,
+        company_name: body.company_name.trim().into(),
+        contact_name: body.contact_name,
+        email: Some(email),
+        status: parse_status(status),
+        created_at: existing.created_at,
+        updated_at: now,
+    })
 }
 
 fn parse_status(raw: &str) -> domain::EntityStatus {
