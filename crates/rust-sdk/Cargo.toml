@@ -25,3 +25,7 @@ tokio = { version = "1", features = ["rt-multi-thread", "macros", "time"] }
 [[example]]
 name = "sample_activate"
 path = "examples/sample_activate.rs"
+
+[[example]]
+name = "sample_maintenance"
+path = "examples/sample_maintenance.rs"

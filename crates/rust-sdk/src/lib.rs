@@ -7,11 +7,16 @@ mod client;
 mod device;
 mod error;
 mod lease_store;
+mod maintenance;
 
 pub use client::{ClientConfig, SoftmanagerClient};
 pub use device::device_info;
 pub use error::SdkError;
 pub use lease_store::{FileLeaseStore, LeaseStore, MemoryLeaseStore};
+pub use maintenance::{
+    parse_server_instant, update_check_due, validation_due, LicenseCheckKind, MaintenancePolicy,
+    MaintenanceReport, MaintenanceState,
+};
 
 pub mod entitlements {
     //! Client-side entitlement inspection from a verified lease.
