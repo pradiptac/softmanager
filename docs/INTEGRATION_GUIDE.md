@@ -1,6 +1,6 @@
 # Advanced Software Integration Guide
 
-How to embed Softmanager licensing and updates into a company desktop product.
+How to embed Softmanager licensing (and desktop updates) into a company product.
 
 ## 1. Choose an SDK
 
@@ -10,6 +10,10 @@ How to embed Softmanager licensing and updates into a company desktop product.
 | Go | `sdks/go` | [SDK_GO.md](./SDK_GO.md) |
 | C# / .NET 8 | `sdks/csharp` | [SDK_CSHARP.md](./SDK_CSHARP.md) |
 | C++17 | `sdks/cpp` | [SDK_CPP.md](./SDK_CPP.md) |
+| Swift (iOS / macOS licensing) | `sdks/swift` | [SDK_SWIFT.md](./SDK_SWIFT.md) |
+| Kotlin (Android / JVM licensing) | `sdks/kotlin` | [SDK_KOTLIN.md](./SDK_KOTLIN.md) |
+
+Mobile apps: see [MOBILE_LICENSING.md](./MOBILE_LICENSING.md). Softmanager does not deliver App Store / Play updates.
 
 Download ZIPs from **Admin → Developers → SDK downloads**, or clone the repository.
 

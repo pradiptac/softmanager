@@ -32,6 +32,13 @@ export function HelpIntegrationPage() {
             <span>C++17 — <code>sdks/cpp</code></span>
             <Link to="/sdks">Download</Link>
           </li>
+          <li>
+            <span>
+              Swift / Kotlin — licensing only for iOS &amp; Android (
+              <Link to="/help/mobile">mobile guide</Link>)
+            </span>
+            <Link to="/sdks">Download</Link>
+          </li>
         </ul>
         <p className="muted">
           API bases: production <code>https://api.iotware.store</code> · staging{' '}

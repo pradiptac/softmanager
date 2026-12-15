@@ -15,6 +15,10 @@ rm -f "$OUT"/softmanager-sdk-*.zip
   -x '*/bin/*' -x '*/obj/*')
 (cd "$ROOT/sdks/cpp" && zip -qr "$OUT/softmanager-sdk-cpp.zip" \
   CMakeLists.txt README.md include src examples tests -x '*/build/*')
+(cd "$ROOT/sdks/swift" && zip -qr "$OUT/softmanager-sdk-swift.zip" \
+  Package.swift README.md Sources Tests -x '*/.build/*')
+(cd "$ROOT/sdks/kotlin" && zip -qr "$OUT/softmanager-sdk-kotlin.zip" \
+  README.md build.gradle.kts settings.gradle.kts src -x '*/build/*' -x '*/.gradle/*')
 (cd "$ROOT/sdks/shared-test-vectors" && zip -qr "$OUT/softmanager-sdk-test-vectors.zip" .)
 
 # Rust SDK is a path-dependent workspace member. Ship a mini-workspace so the

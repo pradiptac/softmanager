@@ -33,6 +33,24 @@ const SDKS = [
     source: 'https://github.com/pradiptac/softmanager/tree/main/sdks/cpp',
   },
   {
+    id: 'swift',
+    name: 'Swift (iOS / macOS)',
+    description:
+      'Thin licensing client: activate, validate, deactivate, and offline Ed25519 leases. Not for App Store update delivery.',
+    href: '/sdk/softmanager-sdk-swift.zip',
+    docs: 'https://github.com/pradiptac/softmanager/blob/main/docs/SDK_SWIFT.md',
+    source: 'https://github.com/pradiptac/softmanager/tree/main/sdks/swift',
+  },
+  {
+    id: 'kotlin',
+    name: 'Kotlin (Android / JVM)',
+    description:
+      'Thin licensing client for Android/JVM. Softmanager does not push Play Store APKs — licensing only.',
+    href: '/sdk/softmanager-sdk-kotlin.zip',
+    docs: 'https://github.com/pradiptac/softmanager/blob/main/docs/SDK_KOTLIN.md',
+    source: 'https://github.com/pradiptac/softmanager/tree/main/sdks/kotlin',
+  },
+  {
     id: 'vectors',
     name: 'Shared test vectors',
     description: 'Cross-language JSON fixtures for lease and API conformance tests.',
@@ -48,8 +66,8 @@ export function SdksPage() {
       <section className="panel">
         <h2>Client SDKs</h2>
         <p className="muted">
-          Download Softmanager client SDKs for integrating licensing and updates into desktop
-          apps. Each archive matches the sources on <code>main</code>.
+          Download Softmanager client SDKs for licensing (and desktop updates). Swift/Kotlin are
+          licensing-only for mobile. Each archive matches the sources on <code>main</code>.
         </p>
       </section>
       <div className="grid-2">
