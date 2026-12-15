@@ -32,7 +32,7 @@ Create a product in the admin panel (**Products**) and note the immutable `produ
 
 1. Operator issues a license for a customer + product (**Licenses**). Plaintext key is shown **once**.
 2. App calls `POST /api/v1/licenses/activate` with license key + **registered customer email** + stable `device_id` / fingerprint.
-3. Periodically call `POST /api/v1/licenses/validate` (or SDK equivalent) — e.g. on launch and every few hours using `next_validation_after`.
+3. Periodically call `POST /api/v1/licenses/validate` (or Rust `maintenance_tick`) — on launch and on a timer; honor `next_validation_after` when present.
 4. On uninstall / seat reclaim, call deactivate.
 
 Seat limits and license status (active / suspended / revoked) are enforced server-side.
