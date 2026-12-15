@@ -21,6 +21,20 @@ func vectorPath(t *testing.T, name string) string {
 	return p
 }
 
+func TestParseInstantMs(t *testing.T) {
+	ms, ok := softmanager.ParseInstantMs("1700000000000")
+	if !ok || ms != 1700000000000 {
+		t.Fatalf("millis: got %d ok=%v", ms, ok)
+	}
+	ms, ok = softmanager.ParseInstantMs("2026-01-01T00:00:00.000Z")
+	if !ok || ms <= 0 {
+		t.Fatalf("rfc3339: got %d ok=%v", ms, ok)
+	}
+	if _, ok := softmanager.ParseInstantMs(""); ok {
+		t.Fatal("empty should fail")
+	}
+}
+
 func TestSignedLeaseVector(t *testing.T) {
 	raw, err := os.ReadFile(vectorPath(t, "signed_lease_ed25519.json"))
 	if err != nil {

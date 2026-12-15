@@ -13,6 +13,8 @@ use licensing_core::sign_lease;
 use serde::Deserialize;
 use worker::*;
 
+use crate::secrets::allow_dev_secret_fallback;
+
 const DEFAULT_SEED_HEX: &str = "0101010101010101010101010101010101010101010101010101010101010101";
 const DEFAULT_KEY_ID: &str = "lease-signing-dev-1";
 
@@ -22,12 +24,28 @@ pub struct SignerContext {
 }
 
 pub fn load_signer(env: &Env) -> Result<SignerContext> {
-    let seed_hex = env
+    let raw = env
         .secret("LEASE_SIGNING_SEED")
         .ok()
         .map(|s| s.to_string())
-        .or_else(|| env.var("LEASE_SIGNING_SEED").ok().map(|v| v.to_string()))
-        .unwrap_or_else(|| DEFAULT_SEED_HEX.to_string());
+        .or_else(|| env.var("LEASE_SIGNING_SEED").ok().map(|v| v.to_string()));
+
+    let seed_hex = match raw {
+        Some(v) if !v.trim().is_empty() && v.trim() != DEFAULT_SEED_HEX => v,
+        Some(v) if v.trim() == DEFAULT_SEED_HEX && allow_dev_secret_fallback(env) => v,
+        None if allow_dev_secret_fallback(env) => DEFAULT_SEED_HEX.to_string(),
+        Some(_) => {
+            return Err(Error::RustError(
+                "LEASE_SIGNING_SEED must be set to a non-default 32-byte hex secret".into(),
+            ));
+        }
+        None => {
+            return Err(Error::RustError(
+                "LEASE_SIGNING_SEED secret is required".into(),
+            ));
+        }
+    };
+
     let key_id = env
         .var("LEASE_SIGNING_KEY_ID")
         .ok()
@@ -37,7 +55,18 @@ pub fn load_signer(env: &Env) -> Result<SignerContext> {
                 .ok()
                 .map(|v| v.to_string())
         })
-        .unwrap_or_else(|| DEFAULT_KEY_ID.to_string());
+        .unwrap_or_else(|| {
+            if allow_dev_secret_fallback(env) {
+                DEFAULT_KEY_ID.to_string()
+            } else {
+                String::new()
+            }
+        });
+    if key_id.is_empty() {
+        return Err(Error::RustError(
+            "LEASE_SIGNING_KEY_ID is required when dev secret fallback is disabled".into(),
+        ));
+    }
 
     let bytes = hex::decode(seed_hex.trim()).map_err(|e| Error::RustError(e.to_string()))?;
     if bytes.len() != 32 {

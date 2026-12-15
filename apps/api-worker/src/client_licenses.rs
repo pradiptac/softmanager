@@ -1,5 +1,4 @@
-//! Client license activate / validate / deactivate (Phase 7).
-//! Signed leases are placeholder until Phase 8.
+//! Client license activate / validate / deactivate (Phase 7+) with signed leases.
 
 use api_contracts::{
     ActivateLicenseRequest, ActivateLicenseResponse, DeactivateLicenseRequest,
@@ -16,9 +15,9 @@ use worker::*;
 use crate::lease_signing::{
     ensure_public_key_registered, load_lease_extras, load_signer, mint_lease_with_extras,
 };
+use crate::secrets::license_key_pepper;
 use crate::timefmt::{now_iso, now_ms, parse_ms};
 
-const DEFAULT_DEV_PEPPER: &str = "softmanager-dev-pepper-change-me";
 const ATTEMPT_WINDOW_MS: i64 = 15 * 60 * 1000;
 const ATTEMPT_MAX_FAILURES: i64 = 20;
 const LEASE_TTL_MS: i64 = 24 * 60 * 60 * 1000;
@@ -35,13 +34,8 @@ fn new_id() -> String {
     )
 }
 
-fn pepper(env: &Env) -> Vec<u8> {
-    env.secret("LICENSE_KEY_PEPPER")
-        .ok()
-        .map(|s| s.to_string())
-        .or_else(|| env.var("LICENSE_KEY_PEPPER").ok().map(|v| v.to_string()))
-        .unwrap_or_else(|| DEFAULT_DEV_PEPPER.to_string())
-        .into_bytes()
+fn pepper(env: &Env) -> Result<Vec<u8>> {
+    license_key_pepper(env)
 }
 
 fn invalid_license() -> Result<Response> {
@@ -74,7 +68,8 @@ async fn record_attempt(db: &D1Database, fingerprint: &str, success: bool) -> Re
 }
 
 async fn too_many_failures(db: &D1Database, fingerprint: &str) -> Result<bool> {
-    let cutoff = format!("{}", now_ms() - ATTEMPT_WINDOW_MS);
+    // created_at is ISO-8601; compare against ISO cutoff (not raw millis).
+    let cutoff = crate::timefmt::ms_to_iso(now_ms() - ATTEMPT_WINDOW_MS);
     #[derive(Deserialize)]
     struct CountRow {
         c: f64,
@@ -204,7 +199,7 @@ pub async fn activate(mut req: Request, ctx: RouteContext<()>) -> Result<Respons
         return rate_limited();
     }
 
-    let key_hash = hash_license_key(&pepper(&ctx.env), body.license_key.trim());
+    let key_hash = hash_license_key(&pepper(&ctx.env)?, body.license_key.trim());
     let Some(lic) = lookup_license(&db, &key_hash, body.product_code.0.trim()).await? else {
         let _ = record_attempt(&db, fp, false).await;
         return invalid_license();
@@ -483,7 +478,9 @@ pub async fn activate(mut req: Request, ctx: RouteContext<()>) -> Result<Respons
 
     let signer = load_signer(&ctx.env)?;
     let _ = ensure_public_key_registered(&db, &signer).await;
-    let exp = format!("{}", now_ms() + LEASE_TTL_MS);
+    // Lease claim times are epoch-millis strings (shared SDK test vectors + C#/Go/C++).
+    let lease_now = format!("{now}");
+    let exp = format!("{}", now + LEASE_TTL_MS);
     let extras = load_lease_extras(&db, &lic.id).await?;
     let lease = mint_lease_with_extras(
         &signer,
@@ -491,7 +488,7 @@ pub async fn activate(mut req: Request, ctx: RouteContext<()>) -> Result<Respons
         &activation_id,
         &lic.product_code,
         device_id,
-        &now_s,
+        &lease_now,
         &exp,
         &extras,
     )?;
@@ -753,7 +750,9 @@ pub async fn validate(mut req: Request, ctx: RouteContext<()>) -> Result<Respons
 
     let signer = load_signer(&ctx.env)?;
     let _ = ensure_public_key_registered(&db, &signer).await;
-    let exp = format!("{}", now_ms() + LEASE_TTL_MS);
+    let now_ms_v = now_ms();
+    let lease_now = format!("{now_ms_v}");
+    let exp = format!("{}", now_ms_v + LEASE_TTL_MS);
     let extras = load_lease_extras(&db, &row.license_id).await?;
     let lease = mint_lease_with_extras(
         &signer,
@@ -761,7 +760,7 @@ pub async fn validate(mut req: Request, ctx: RouteContext<()>) -> Result<Respons
         &row.id,
         &row.product_code,
         &row.device_id,
-        &now_s,
+        &lease_now,
         &exp,
         &extras,
     )?;
@@ -770,7 +769,7 @@ pub async fn validate(mut req: Request, ctx: RouteContext<()>) -> Result<Respons
         status: "active".into(),
         lease,
         server_time: now_s,
-        next_validation_after: Some(format!("{}", now_ms() + LEASE_TTL_MS / 2)),
+        next_validation_after: Some(format!("{}", now_ms_v + LEASE_TTL_MS / 2)),
     })
 }
 

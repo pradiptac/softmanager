@@ -19,6 +19,7 @@ mod client_updates;
 mod cors;
 mod expire_licenses;
 mod lease_signing;
+mod secrets;
 mod timefmt;
 
 use api_contracts::HealthResponse;
@@ -76,7 +77,7 @@ async fn fetch(req: Request, env: Env, _ctx: Context) -> Result<Response> {
                 status: "ok".into(),
                 service: "softmanager-api".into(),
                 phase: "25".into(),
-                version: Some("1.0.0".into()),
+                version: Some("1.1.0".into()),
             })
         })
         .post_async("/api/v1/admin/auth/login", admin_auth::login)

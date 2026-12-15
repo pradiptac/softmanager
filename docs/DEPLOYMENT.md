@@ -18,13 +18,13 @@ Configured in `apps/api-worker/wrangler.toml` as top-level + `[env.staging]` / `
 2. Create **private** R2 bucket (no public access). Configure CORS for the admin origin only (PUT/GET/HEAD as needed for presigned uploads).
 3. Create Worker; bind D1 + R2.
 4. Set secrets (separate values per env):
-   - `LICENSE_KEY_PEPPER`
-   - `LEASE_SIGNING_SEED` (32-byte hex)
+   - `LICENSE_KEY_PEPPER` (required; Worker refuses the committed dev default)
+   - `LEASE_SIGNING_SEED` (32-byte hex; required; Worker refuses the committed `0101…01` default)
    - **Required for client update downloads:** `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_ACCOUNT_ID`, `R2_BUCKET_NAME` (SigV4 presigned GET to R2; Worker proxy is off by default)
    - Optional: `ALLOW_WORKER_DOWNLOAD_PROXY=1` — local/PoC only; never set on staging/production
    - Optional: `ALLOWED_ORIGINS` (comma-separated admin SPA origins)
    - Production: `REQUIRE_ADMIN_MFA=1`
-   - Never set `ALLOW_POC_ROUTES=1` in production
+   - Never set `ALLOW_POC_ROUTES=1`, `ALLOW_DEV_SECRET_FALLBACK=1`, or `PASSWORD_RESET_RETURN_TOKEN=1` on staging/production
 5. Apply migrations:  
    `npx wrangler d1 migrations apply <db-name> --env <env> --remote`
 6. Deploy:  
@@ -55,7 +55,7 @@ curl -fsS -o /dev/null -w '%{http_code}\n' "$BASE/poc/d1"   # expect 404
 
 ## Status (2026-12-12)
 
-Staging and production D1/R2 are provisioned, migrations 0001–0008 applied, distinct secrets set, Workers + admin Pages deployed, CORS allowlisted, smoke passed, and a staging D1 export drill logged. Remaining: custom domains (`workers_dev=false`), GitHub Environment reviewers for CI deploys, MFA-enrolled prod admins. See [ACCEPTANCE.md](./ACCEPTANCE.md).
+Staging and production D1/R2 are provisioned, migrations applied through the latest `database/migrations` (include `0010_mfa_challenge_attempts` on next deploy), distinct secrets set, Workers + admin Pages deployed, CORS allowlisted, smoke passed, and a staging D1 export drill logged. Remaining: GitHub Environment reviewers for CI deploys; mailer for password reset. See [ACCEPTANCE.md](./ACCEPTANCE.md).
 
 | Surface | URL |
 | --- | --- |

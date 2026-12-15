@@ -1,7 +1,11 @@
 # Local secrets (never commit real .dev.vars).
+# wrangler.toml sets ALLOW_DEV_SECRET_FALLBACK=1 for the default/local Worker only.
+# Prefer real values even locally; defaults are accepted only with that flag.
 # LICENSE_KEY_PEPPER=replace-with-long-random-pepper
 # LEASE_SIGNING_SEED=0101010101010101010101010101010101010101010101010101010101010101
 # LEASE_SIGNING_KEY_ID=lease-signing-dev-1
+# Optional: return reset tokens in forgot-password JSON (local only — never staging/prod):
+# PASSWORD_RESET_RETURN_TOKEN=1
 # Optional R2 S3 API credentials for direct-to-R2 presigned PUT:
 # R2_ACCESS_KEY_ID=
 # R2_SECRET_ACCESS_KEY=

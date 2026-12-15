@@ -527,13 +527,25 @@ components:
         activation_id: { type: string }
         product_code: { type: string }
         device_id: { type: string }
-        issued_at: { type: string, format: date-time }
-        not_before: { type: string, format: date-time }
-        expires_at: { type: string, format: date-time }
+        issued_at:
+          type: string
+          description: Epoch milliseconds as a decimal string (SDKs also accept RFC3339)
+          example: "1700000000000"
+        not_before:
+          type: string
+          description: Epoch milliseconds as a decimal string (SDKs also accept RFC3339)
+          example: "1700000000000"
+        expires_at:
+          type: string
+          description: Epoch milliseconds as a decimal string (SDKs also accept RFC3339)
+          example: "1700086400000"
         features:
           type: array
           items: { type: string }
-        updates_until: { type: string, format: date-time }
+        updates_until:
+          type: string
+          description: Epoch milliseconds or RFC3339 instant string
+
         allowed_channels:
           type: array
           items: { type: string }

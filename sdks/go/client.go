@@ -8,7 +8,6 @@ import (
 	"io"
 	"math/rand"
 	"net/http"
-	"strconv"
 	"strings"
 	"time"
 )
@@ -157,12 +156,12 @@ func (c *Client) ValidateOffline(nowMs int64) (*SignedLease, error) {
 	if !ok {
 		return nil, errf(ErrLeaseUnknownKey, "signing key not registered")
 	}
-	notBefore, errNB := strconv.ParseInt(lease.Claims.NotBefore, 10, 64)
-	if errNB != nil {
+	notBefore, okNB := ParseInstantMs(lease.Claims.NotBefore)
+	if !okNB {
 		notBefore = 0
 	}
-	expires, errExp := strconv.ParseInt(lease.Claims.ExpiresAt, 10, 64)
-	if errExp != nil {
+	expires, okExp := ParseInstantMs(lease.Claims.ExpiresAt)
+	if !okExp {
 		expires = 1<<63 - 1
 	}
 	if nowMs+offlineClockSkewMs < notBefore {

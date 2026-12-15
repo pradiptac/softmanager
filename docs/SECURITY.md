@@ -13,14 +13,15 @@
 | Control | Implementation |
 | --- | --- |
 | Passwords | Argon2id via `auth-core` (`hash_password` / `verify_password`) |
-| Sessions | Opaque token in `HttpOnly; Secure; SameSite=None` cookie `softmanager_session` (cross-origin admin SPA); only SHA-256 hash stored in `admin_sessions`. MFA login also returns a short-lived `mfa_token` in the JSON body for verify when cookies are withheld. |
+| Sessions | Opaque token in `HttpOnly; Secure; SameSite=None` cookie `softmanager_session` (cross-origin admin SPA on a different origin); only SHA-256 hash stored in `admin_sessions`. MFA login also returns a short-lived `mfa_token` in the JSON body for verify when cookies are withheld. `SameSite=None` does **not** provide CSRF protection — rely on CORS `ALLOWED_ORIGINS` exact match and avoid credentialed requests from untrusted origins. |
 | MFA | TOTP (RFC 6238) when `admin_users.mfa_enabled=1`; secret in `mfa_secret` (never returned to clients) |
 | Login rate limit | `login_attempts` table — 10 failures / 15 minutes / email |
+| MFA verify rate limit | Per `mfa_challenges` row — 8 failed TOTP attempts then challenge deleted |
 | RBAC | Role codes → permission codes; `auth_core::has_permission`; enforced in handlers via `require_permission` |
 | Audit | `admin.login` events in `audit_logs` (no passwords/tokens) |
 | Password change | `POST /api/v1/admin/auth/password/change` (session + current password); revokes other sessions and re-issues cookie |
 | Password reset | `password_reset_tokens` (SHA-256 hashed, 1h TTL); `POST .../password/forgot` + `POST .../password/reset`; max 5 requests/hour/account |
-| Reset delivery | Until a mailer is wired, set `PASSWORD_RESET_RETURN_TOKEN=1` so forgot responses may include a one-time `reset_token` for the SPA |
+| Reset delivery | Staging/production must **not** set `PASSWORD_RESET_RETURN_TOKEN`. Deliver tokens via mailer/webhook only. Local/PoC may set the flag for SPA testing. Break-glass: `./scripts/bootstrap-admin.sh`. |
 
 ### Roles (least privilege)
 
@@ -44,8 +45,16 @@ Activation (Phase 7): failed attempts are rate-limited by device fingerprint has
 
 Leases (Phase 8): Ed25519 over canonical JSON; private seed only in `LEASE_SIGNING_SEED`. See [LEASES.md](./LEASES.md) for threat model and rotation.
 
+## Secret fail-closed (staging / production)
+
+| Secret | Behavior |
+| --- | --- |
+| `LICENSE_KEY_PEPPER` | Required; refuses the committed `softmanager-dev-pepper-change-me` default |
+| `LEASE_SIGNING_SEED` | Required 32-byte hex; refuses the committed `0101…01` default |
+| `ALLOW_DEV_SECRET_FALLBACK=1` | Local/PoC only — permits the defaults above. **Never** set on staging/production |
+
 ## PoC surface (Phase 18)
 
 `/poc/*` routes are **disabled by default**. Set Worker var/secret `ALLOW_POC_ROUTES=1` only in throwaway environments. See [SECURITY_AUDIT_PHASE18.md](./SECURITY_AUDIT_PHASE18.md).
 
-MFA challenges use opaque cookies hashed in `mfa_challenges` (never `mfa:{user_id}`).
+MFA challenges use opaque cookies hashed in `mfa_challenges` (never `mfa:{user_id}`). When `REQUIRE_ADMIN_MFA=1`, MFA enrollment checks fail closed on DB errors (privileged APIs denied).
