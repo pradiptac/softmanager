@@ -19,6 +19,8 @@ mod client_updates;
 mod cors;
 mod expire_licenses;
 mod lease_signing;
+mod mailer;
+mod ops_alerts;
 mod secrets;
 mod timefmt;
 
@@ -76,9 +78,36 @@ async fn fetch(req: Request, env: Env, _ctx: Context) -> Result<Response> {
             Response::from_json(&HealthResponse {
                 status: "ok".into(),
                 service: "softmanager-api".into(),
-                phase: "25".into(),
+                phase: "26".into(),
                 version: Some("1.1.0".into()),
             })
+        })
+        .get_async("/health/ready", |_req, ctx| async move {
+            #[derive(Serialize)]
+            struct Ready {
+                status: &'static str,
+                service: &'static str,
+                d1: &'static str,
+                artifacts: &'static str,
+            }
+            let d1_ok = match ctx.env.d1("DB") {
+                Ok(db) => db
+                    .prepare("SELECT 1 as c")
+                    .first::<serde_json::Value>(None)
+                    .await
+                    .is_ok(),
+                Err(_) => false,
+            };
+            let r2_ok = ctx.env.bucket("ARTIFACTS").is_ok();
+            let status = if d1_ok && r2_ok { "ready" } else { "degraded" };
+            let code = if d1_ok && r2_ok { 200 } else { 503 };
+            let res = Response::from_json(&Ready {
+                status,
+                service: "softmanager-api",
+                d1: if d1_ok { "ok" } else { "error" },
+                artifacts: if r2_ok { "ok" } else { "error" },
+            })?;
+            Ok(res.with_status(code))
         })
         .post_async("/api/v1/admin/auth/login", admin_auth::login)
         .post_async("/api/v1/admin/auth/logout", admin_auth::logout)
@@ -366,6 +395,7 @@ async fn fetch(req: Request, env: Env, _ctx: Context) -> Result<Response> {
 #[event(scheduled)]
 pub async fn scheduled(_event: ScheduledEvent, env: Env, _ctx: ScheduleContext) {
     let _ = expire_licenses::run(&env).await;
+    let _ = ops_alerts::run(&env).await;
 }
 
 #[derive(serde::Deserialize)]

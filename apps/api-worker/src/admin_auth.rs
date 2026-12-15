@@ -846,6 +846,33 @@ pub async fn forgot_password(mut req: Request, ctx: RouteContext<()>) -> Result<
     )
     .await;
 
+    let expires_iso = format_iso(exp);
+    match crate::mailer::send_password_reset(&ctx.env, &user.email, &token, &expires_iso).await {
+        Ok(true) => {
+            let _ = audit(
+                &db,
+                Some(&user.id),
+                "admin.password_reset_email_sent",
+                Some(&user.id),
+            )
+            .await;
+        }
+        Ok(false) => {
+            // No mailer/webhook configured — local/PoC may still return the token.
+            console_log!("password reset: no delivery channel configured");
+        }
+        Err(e) => {
+            console_log!("password reset delivery error: {e}");
+            let _ = audit(
+                &db,
+                Some(&user.id),
+                "admin.password_reset_email_failed",
+                Some(&user.id),
+            )
+            .await;
+        }
+    }
+
     let mut response = generic;
     if return_password_reset_token(&ctx.env) {
         response.reset_token = Some(token);

@@ -21,7 +21,7 @@
 | Audit | `admin.login` events in `audit_logs` (no passwords/tokens) |
 | Password change | `POST /api/v1/admin/auth/password/change` (session + current password); revokes other sessions and re-issues cookie |
 | Password reset | `password_reset_tokens` (SHA-256 hashed, 1h TTL); `POST .../password/forgot` + `POST .../password/reset`; max 5 requests/hour/account |
-| Reset delivery | Staging/production must **not** set `PASSWORD_RESET_RETURN_TOKEN`. Deliver tokens via mailer/webhook only. Local/PoC may set the flag for SPA testing. Break-glass: `./scripts/bootstrap-admin.sh`. |
+| Reset delivery | Staging/production must **not** set `PASSWORD_RESET_RETURN_TOKEN`. Deliver via **Resend** (`RESEND_API_KEY`, `PASSWORD_RESET_FROM`, `ADMIN_PUBLIC_BASE_URL`) and/or `PASSWORD_RESET_WEBHOOK_URL` (+ optional `PASSWORD_RESET_WEBHOOK_SECRET`). Local/PoC may return the token in JSON. Break-glass: `./scripts/bootstrap-admin.sh`. See [PASSWORD_RESET.md](./PASSWORD_RESET.md). |
 
 ### Roles (least privilege)
 

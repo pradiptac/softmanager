@@ -269,6 +269,14 @@ pub async fn system_status(req: Request, ctx: RouteContext<()>) -> Result<Respon
                 .into(),
         });
     }
+    if !crate::mailer::delivery_configured(&ctx.env) {
+        server_suggestions.push(Suggestion {
+            severity: "warn",
+            title: "Password-reset mailer not configured".into(),
+            detail: "Set RESEND_API_KEY (and PASSWORD_RESET_FROM) or PASSWORD_RESET_WEBHOOK_URL so forgot-password emails are delivered."
+                .into(),
+        });
+    }
     if !r2_bound {
         server_suggestions.push(Suggestion {
             severity: "critical",
@@ -370,7 +378,14 @@ pub async fn system_status(req: Request, ctx: RouteContext<()>) -> Result<Respon
         } else {
             0.0
         };
-        if rate >= 15.0 {
+        // Align with docs/OPERATIONS.md: warn >10%, critical >25%.
+        if rate > 25.0 {
+            io_suggestions.push(Suggestion {
+                severity: "critical",
+                title: format!("Critical validation failure rate ({rate:.0}%)"),
+                detail: "Inspect license_events and activation_attempts for denial reasons.".into(),
+            });
+        } else if rate > 10.0 {
             io_suggestions.push(Suggestion {
                 severity: "warn",
                 title: format!("High validation failure rate ({rate:.0}%)"),
