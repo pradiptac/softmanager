@@ -207,6 +207,13 @@ mod tests {
             ),
             Err(UploadError::TooLarge)
         );
+        assert!(assert_authorize_with_limit(
+            "LANDrop.exe",
+            "application/octet-stream",
+            Some(MAX_UPLOAD_BYTES + 1),
+            MAX_PRESIGNED_UPLOAD_BYTES,
+        )
+        .is_ok());
     }
 
     #[test]
