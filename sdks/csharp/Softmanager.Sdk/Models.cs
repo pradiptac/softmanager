@@ -95,6 +95,10 @@ public sealed class ActivateLicenseRequest
     [JsonPropertyName("device")]
     public DeviceInfo Device { get; set; } = new();
 
+    [JsonPropertyName("email")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Email { get; set; }
+
     [JsonPropertyName("application_version")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? ApplicationVersion { get; set; }

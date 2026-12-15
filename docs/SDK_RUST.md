@@ -61,13 +61,17 @@ let mut client = SoftmanagerClient::new(
     Arc::new(MemoryLeaseStore::default()),
 )?;
 client.refresh_public_keys().await?;
-client.activate("PRODUCT-XXXX-...")?;
+client.activate("PRODUCT-XXXX-...", "customer@example.com")?;
 client.validate_offline(server_time_ms)?;
 ```
 
+When the license’s customer has a registered email, activation must send that same address (case-insensitive). Create customers with email in Admin → Customers.
+
 API bases: production `https://api.iotware.store`, staging `https://api-staging.iotware.store`.
 
-Sample: `cargo run -p rust-sdk --example sample_activate` with `LICENSE_KEY` and optional `API_BASE` / `PRODUCT_CODE`.
+Sample: `cargo run -p rust-sdk --example sample_activate` with `LICENSE_KEY`, `LICENSE_EMAIL`, and optional `API_BASE` / `PRODUCT_CODE`.
+
+For updates, call `check_update` on launch and/or on a timer; then `authorize_download` and GET the returned URL (presigned R2).
 
 ## Design notes
 

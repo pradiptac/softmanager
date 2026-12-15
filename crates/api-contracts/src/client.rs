@@ -21,6 +21,10 @@ pub struct ActivateLicenseRequest {
     pub product_code: ProductCode,
     pub license_key: String,
     pub device: DeviceInfo,
+    /// Registered customer email. Required when the license's customer has an email on file;
+    /// must match that address (case-insensitive).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub email: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub application_version: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]

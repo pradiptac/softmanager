@@ -92,12 +92,15 @@ impl SoftmanagerClient {
     pub async fn activate(
         &mut self,
         license_key: &str,
+        email: &str,
     ) -> Result<ActivateLicenseResponse, SdkError> {
         let url = format!("{}/api/v1/licenses/activate", self.cfg.base_url);
+        let email = email.trim();
         let body = ActivateLicenseRequest {
             product_code: domain::ProductCode(self.cfg.product_code.clone()),
             license_key: license_key.into(),
             device: self.device.clone(),
+            email: (!email.is_empty()).then(|| email.to_ascii_lowercase()),
             application_version: None,
             sdk_version: Some(env!("CARGO_PKG_VERSION").into()),
             user_id: None,

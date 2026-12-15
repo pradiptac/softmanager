@@ -263,6 +263,13 @@ pub async fn create_customer(mut req: Request, ctx: RouteContext<()>) -> Result<
     if code.is_empty() || body.company_name.trim().is_empty() {
         return Response::error("validation failed", 400);
     }
+    let email = body.email.trim().to_ascii_lowercase();
+    if email.is_empty() {
+        return Response::error("email is required", 400);
+    }
+    if !email.contains('@') || email.len() < 3 {
+        return Response::error("email is invalid", 400);
+    }
     let id = new_id();
     let now = now_iso();
     let result = db
@@ -275,7 +282,7 @@ pub async fn create_customer(mut req: Request, ctx: RouteContext<()>) -> Result<
             code.clone().into(),
             body.company_name.trim().into(),
             body.contact_name.clone().unwrap_or_default().into(),
-            body.email.clone().unwrap_or_default().into(),
+            email.clone().into(),
             body.phone.clone().unwrap_or_default().into(),
             body.notes.clone().unwrap_or_default().into(),
             now.clone().into(),
@@ -301,7 +308,7 @@ pub async fn create_customer(mut req: Request, ctx: RouteContext<()>) -> Result<
         customer_code: code,
         company_name: body.company_name.trim().into(),
         contact_name: body.contact_name,
-        email: body.email,
+        email: Some(email),
         status: domain::EntityStatus::Active,
         created_at: now.clone(),
         updated_at: now,

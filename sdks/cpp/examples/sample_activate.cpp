@@ -6,14 +6,15 @@
 #include <iostream>
 
 int main(int argc, char** argv) {
-  if (argc < 4) {
-    std::cerr << "Usage: softmanager_sample_activate <baseUrl> <productCode> <licenseKey>\n";
+  if (argc < 5) {
+    std::cerr << "Usage: softmanager_sample_activate <baseUrl> <productCode> <licenseKey> <email>\n";
     return 2;
   }
   using namespace softmanager;
   const std::string base = argv[1];
   const std::string product = argv[2];
   const std::string key = argv[3];
+  const std::string email = argv[4];
 
   DeviceInfo device;
   device.device_id = "cpp-sample-device";
@@ -22,7 +23,7 @@ int main(int argc, char** argv) {
 
   SoftmanagerClient client(ClientConfig{base, product}, device, std::make_shared<MemoryLeaseStore>());
   client.refresh_public_keys();
-  auto act = client.activate(key);
+  auto act = client.activate(key, email);
   std::cout << "activated " << act.activation_id << " status=" << act.status << "\n";
 
   const auto now = std::chrono::duration_cast<std::chrono::milliseconds>(

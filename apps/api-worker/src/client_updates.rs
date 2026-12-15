@@ -38,6 +38,10 @@ fn env_str(env: &Env, name: &str) -> Option<String> {
         .or_else(|| env.var(name).ok().map(|v| v.to_string()))
 }
 
+fn env_flag(env: &Env, name: &str) -> bool {
+    env_str(env, name).map(|v| v == "1").unwrap_or(false)
+}
+
 fn delivery_status(err: DeliveryError) -> u16 {
     match err {
         DeliveryError::UnauthorizedActivation | DeliveryError::LicenseInvalid => 401,
@@ -495,6 +499,8 @@ pub async fn download_authorize(mut req: Request, ctx: RouteContext<()>) -> Resu
     let bucket =
         env_str(&ctx.env, "R2_BUCKET_NAME").unwrap_or_else(|| "softmanager-poc-artifacts".into());
 
+    let allow_worker_proxy = env_flag(&ctx.env, "ALLOW_WORKER_DOWNLOAD_PROXY");
+
     if let (Some(ak), Some(sk), Some(acct)) = (access, secret, account) {
         let url = presign_r2_url(
             &R2PresignConfig {
@@ -520,7 +526,15 @@ pub async fn download_authorize(mut req: Request, ctx: RouteContext<()>) -> Resu
         });
     }
 
-    // Worker-mode: opaque token → GET /api/v1/updates/download/:token (R2 binding).
+    // Production path is always R2 presigned GET. Worker streaming is opt-in for local/PoC only.
+    if !allow_worker_proxy {
+        return Response::error(
+            "DOWNLOAD_UNAVAILABLE: configure R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, and R2_ACCOUNT_ID for direct R2 downloads",
+            503,
+        );
+    }
+
+    // Worker-mode (ALLOW_WORKER_DOWNLOAD_PROXY=1): opaque token → GET /api/v1/updates/download/:token.
     let token = new_session_token().map_err(|e| Error::RustError(e.to_string()))?;
     let token_hash = sha256_hex(token.as_bytes());
     let id = new_id();

@@ -64,7 +64,7 @@ class SoftmanagerClient {
 
   void register_public_key(const std::string& key_id, const std::string& public_key_hex);
   void refresh_public_keys();
-  ActivateResponse activate(const std::string& license_key);
+  ActivateResponse activate(const std::string& license_key, const std::string& email);
   SignedLease validate_offline(int64_t now_ms);
   UpdateCheckResponse check_update(const std::string& current_version, const std::string& platform,
                                    const std::string& architecture,

@@ -20,7 +20,8 @@ Configured in `apps/api-worker/wrangler.toml` as top-level + `[env.staging]` / `
 4. Set secrets (separate values per env):
    - `LICENSE_KEY_PEPPER`
    - `LEASE_SIGNING_SEED` (32-byte hex)
-   - Optional: `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_ACCOUNT_ID`, `R2_BUCKET_NAME`
+   - **Required for client update downloads:** `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_ACCOUNT_ID`, `R2_BUCKET_NAME` (SigV4 presigned GET to R2; Worker proxy is off by default)
+   - Optional: `ALLOW_WORKER_DOWNLOAD_PROXY=1` — local/PoC only; never set on staging/production
    - Optional: `ALLOWED_ORIGINS` (comma-separated admin SPA origins)
    - Production: `REQUIRE_ADMIN_MFA=1`
    - Never set `ALLOW_POC_ROUTES=1` in production

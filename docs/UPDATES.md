@@ -7,9 +7,7 @@
 3. Worker selects the newest **published** release that matches product/platform/architecture/channel, is newer than current, passes rollout %, and satisfies update-entitlement when required.
 4. Response includes signed manifest metadata (`UpdateManifestRef`) when an update is available.
 5. Client `POST /api/v1/updates/download-authorize` with `activation_id` + `release_file_id` only (never an R2 object key).
-6. Worker re-checks entitlement and returns a short-lived URL:
-   - **Presigned GET** when `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` / `R2_ACCOUNT_ID` are set.
-   - **Worker token** otherwise: `GET /api/v1/updates/download/:token` streams via the R2 binding (PoC; prefer presign for large installers).
+6. Worker re-checks entitlement and returns a short-lived **presigned R2 GET** URL (`R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` / `R2_ACCOUNT_ID` required). Without those secrets the API returns `503 DOWNLOAD_UNAVAILABLE`. Worker streaming (`ALLOW_WORKER_DOWNLOAD_PROXY=1`) is local/PoC only.
 
 ## Denial cases
 

@@ -1,7 +1,7 @@
 //! Sample: activate → offline validate → show entitlements.
 //!
 //! ```text
-//! LICENSE_KEY=... API_BASE=https://api.iotware.store \
+//! LICENSE_KEY=... LICENSE_EMAIL=user@example.com API_BASE=https://api.iotware.store \
 //!   cargo run -p rust-sdk --example sample_activate
 //! ```
 
@@ -12,6 +12,7 @@ use std::sync::Arc;
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let base = std::env::var("API_BASE").unwrap_or_else(|_| "https://api.iotware.store".into());
     let key = std::env::var("LICENSE_KEY").map_err(|_| "set LICENSE_KEY")?;
+    let email = std::env::var("LICENSE_EMAIL").map_err(|_| "set LICENSE_EMAIL")?;
     let product = std::env::var("PRODUCT_CODE").unwrap_or_else(|_| "REMOTEDESK".into());
 
     let device = device_info(
@@ -25,7 +26,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut client = SoftmanagerClient::new(ClientConfig::new(base, product), device, store)?;
 
     client.refresh_public_keys().await?;
-    let activated = client.activate(&key).await?;
+    let activated = client.activate(&key, &email).await?;
     println!(
         "activated {} encoding={}",
         activated.activation_id, activated.lease.encoding

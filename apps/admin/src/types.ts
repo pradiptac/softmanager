@@ -60,6 +60,8 @@ export type Customer = {
   id: string
   customer_code: string
   company_name: string
+  email?: string | null
+  contact_name?: string | null
   status: string
 }
 export type License = {
