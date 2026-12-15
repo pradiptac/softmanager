@@ -97,6 +97,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { to: '/help', label: 'Help home', icon: IconHelp },
       { to: '/help/integration', label: 'Integration guide', icon: IconBook },
+      { to: '/help/mobile', label: 'Mobile licensing', icon: IconBook },
       { to: '/help/admin-panel', label: 'Panel user guide', icon: IconList },
       { to: '/help/changelog', label: 'Version & changelog', icon: IconTable },
     ],

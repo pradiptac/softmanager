@@ -14,6 +14,7 @@ import { HelpAdminPanelPage } from './pages/HelpAdminPanel'
 import { HelpChangelogPage } from './pages/HelpChangelog'
 import { HelpHomePage } from './pages/Help'
 import { HelpIntegrationPage } from './pages/HelpIntegration'
+import { HelpMobilePage } from './pages/HelpMobile'
 import { LicensesPage } from './pages/Licenses'
 import { LoginPage } from './pages/Login'
 import { PlansPage } from './pages/Plans'
@@ -66,6 +67,7 @@ export default function App() {
             <Route path="audit" element={<AuditPage />} />
             <Route path="help" element={<HelpHomePage />} />
             <Route path="help/integration" element={<HelpIntegrationPage />} />
+            <Route path="help/mobile" element={<HelpMobilePage />} />
             <Route path="help/admin-panel" element={<HelpAdminPanelPage />} />
             <Route path="help/changelog" element={<HelpChangelogPage />} />
             <Route path="account" element={<AccountPage />} />

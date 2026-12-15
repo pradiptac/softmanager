@@ -24,6 +24,18 @@ export function HelpHomePage() {
           </div>
         </section>
         <section className="panel">
+          <h2>Mobile licensing (iOS / Android)</h2>
+          <p className="muted">
+            License mobile apps with Swift/Kotlin clients or REST. Store updates stay on Apple /
+            Google — Softmanager does not push APKs/IPAs.
+          </p>
+          <div className="actions" style={{ marginTop: '0.85rem' }}>
+            <Link className="btn-link" to="/help/mobile">
+              Open guide
+            </Link>
+          </div>
+        </section>
+        <section className="panel">
           <h2>Advanced Panel User Guide</h2>
           <p className="muted">
             Day-to-day admin workflows: products, licenses, uploads, releases, MFA, and audit.
