@@ -64,6 +64,7 @@ export function ResourceTable<T>({
   loading,
   emptyTitle,
   message,
+  selectionActions,
   onImport,
   hideImport,
   hideCustomize,
@@ -403,6 +404,9 @@ export function ResourceTable<T>({
           <span className="tabular-nums">
             {selected.size === 1 ? '1 selected' : `${selected.size} selected`}
           </span>
+          {selectionActions
+            ? selectionActions([...selected], () => setSelected(new Set()))
+            : null}
           <button type="button" className="menu-link" onClick={() => setSelected(new Set())}>
             Clear all
           </button>

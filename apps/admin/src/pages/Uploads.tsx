@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { apiJson } from '../api'
+import { apiJson, errMessage } from '../api'
 import { useAuth } from '../auth'
 import {
   Badge,
@@ -21,7 +21,9 @@ export function UploadsPage() {
   const [productId, setProductId] = useState('')
   const [file, setFile] = useState<File | null>(null)
   const [message, setMessage] = useState('')
+  const [busy, setBusy] = useState(false)
   const [open, setOpen] = useState(false)
+  const canWrite = !!(me?.can_write_releases || me?.can_write_products)
 
   const load = useCallback(async () => {
     const [u, p] = await Promise.all([
@@ -36,15 +38,65 @@ export function UploadsPage() {
     void load()
   }, [load])
 
+  async function purgeIds(ids: string[], clear: () => void) {
+    if (!ids.length) return
+    if (!window.confirm(`Delete ${ids.length} upload session(s) and their R2 objects?`)) return
+    setBusy(true)
+    setMessage('')
+    const res = await apiJson<{ deleted?: number; r2_delete_errors?: number }>(
+      '/api/v1/admin/uploads/purge',
+      { method: 'POST', body: JSON.stringify({ ids }) },
+    )
+    setBusy(false)
+    if (!res.ok) {
+      setMessage(errMessage(res.data, res.status))
+      return
+    }
+    const deleted = res.data?.deleted ?? 0
+    const r2err = res.data?.r2_delete_errors ?? 0
+    setMessage(
+      r2err
+        ? `Removed ${deleted} row(s); ${r2err} R2 delete warning(s).`
+        : `Removed ${deleted} orphaned/stale upload(s).`,
+    )
+    clear()
+    await load()
+  }
+
+  async function purgeAllStale() {
+    if (
+      !window.confirm(
+        'Delete all orphaned, failed, and expired uploads (DB rows + R2 objects)?',
+      )
+    ) {
+      return
+    }
+    setBusy(true)
+    setMessage('')
+    const res = await apiJson<{ deleted?: number; r2_delete_errors?: number }>(
+      '/api/v1/admin/uploads/purge',
+      { method: 'POST', body: JSON.stringify({ all_stale: true }) },
+    )
+    setBusy(false)
+    if (!res.ok) {
+      setMessage(errMessage(res.data, res.status))
+      return
+    }
+    setMessage(`Removed ${res.data?.deleted ?? 0} stale upload(s).`)
+    await load()
+  }
+
   async function onUpload(_e: FormEvent) {
     if (!file || !productId) return
     setMessage('')
+    setBusy(true)
     const auth = await apiJson<{
       mode?: string
       upload_url?: string
       worker_upload_path?: string
       upload_token?: string
       upload_id?: string
+      max_bytes?: number
     }>('/api/v1/admin/uploads/authorize', {
       method: 'POST',
       body: JSON.stringify({
@@ -55,7 +107,8 @@ export function UploadsPage() {
       }),
     })
     if (!auth.ok || !auth.data) {
-      setMessage(`Authorize upload failed (${auth.status})`)
+      setBusy(false)
+      setMessage(`Authorize failed: ${errMessage(auth.data, auth.status)}`)
       return
     }
     const session = auth.data
@@ -66,7 +119,11 @@ export function UploadsPage() {
         body: file,
       })
       if (!put.ok) {
-        setMessage(`Direct R2 PUT failed (${put.status})`)
+        setBusy(false)
+        setMessage(
+          `Direct R2 PUT failed (${put.status}). Check R2 bucket CORS for this admin origin.`,
+        )
+        await load()
         return
       }
     } else if (session.worker_upload_path && session.upload_token) {
@@ -76,10 +133,15 @@ export function UploadsPage() {
         body: file,
       })
       if (!put.ok) {
-        setMessage(`Worker upload failed (${put.status})`)
+        setBusy(false)
+        setMessage(
+          `Worker upload failed (${put.status}). Large files need R2 presign credentials.`,
+        )
+        await load()
         return
       }
     } else {
+      setBusy(false)
       setMessage('Authorize response missing upload mode')
       return
     }
@@ -87,8 +149,10 @@ export function UploadsPage() {
       `/api/v1/admin/uploads/${session.upload_id}/complete`,
       { method: 'POST' },
     )
+    setBusy(false)
     if (!done.ok) {
-      setMessage(`Complete failed (${done.status})`)
+      setMessage(`Complete failed: ${errMessage(done.data, done.status)}`)
+      await load()
       return
     }
     setMessage(`Verified upload ${done.data?.object_key} (${done.data?.sha256?.slice(0, 12)}…)`)
@@ -140,6 +204,10 @@ export function UploadsPage() {
     },
   ]
 
+  const staleCount = uploads.filter((u) =>
+    ['orphaned', 'failed', 'expired'].includes(u.status),
+  ).length
+
   return (
     <>
       <ResourceTable
@@ -155,17 +223,50 @@ export function UploadsPage() {
         primaryAction={{
           label: 'New upload',
           onClick: () => setOpen(true),
-          disabled: !me?.can_write_licenses,
+          disabled: !canWrite || busy,
         }}
+        selectionActions={
+          canWrite
+            ? (ids, clear) => (
+                <button
+                  type="button"
+                  className="menu-link"
+                  disabled={busy}
+                  onClick={() => void purgeIds(ids, clear)}
+                >
+                  Delete selected
+                </button>
+              )
+            : undefined
+        }
       />
+      {canWrite && staleCount > 0 ? (
+        <p className="muted" style={{ marginTop: '0.75rem' }}>
+          {staleCount} orphaned/failed/expired session(s). Select rows →{' '}
+          <strong>Delete selected</strong>, or{' '}
+          <button
+            type="button"
+            className="menu-link"
+            disabled={busy}
+            onClick={() => void purgeAllStale()}
+          >
+            Purge all stale
+          </button>
+          . Orphans are authorize sessions that never finished verify (failed R2 PUT, CORS, or
+          Worker 100 MiB limit without presign).
+        </p>
+      ) : null}
       <CreateDialog
         title="Upload artifact"
         open={open}
         onClose={() => setOpen(false)}
         onSubmit={onUpload}
-        submitLabel="Upload & verify"
+        submitLabel={busy ? 'Uploading…' : 'Upload & verify'}
       >
-        <p className="muted">Server-generated R2 keys; verify checksum before release attach.</p>
+        <p className="muted">
+          Server-generated R2 keys; verify checksum before release attach. Large installers need
+          R2 S3 API credentials (presigned PUT) and bucket CORS for this admin origin.
+        </p>
         <label>
           Product
           <select value={productId} onChange={(e) => setProductId(e.target.value)} required>

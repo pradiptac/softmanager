@@ -21,9 +21,9 @@ pub use release::{
     ReleaseAction, ReleaseError, ReleaseStatus,
 };
 pub use upload::{
-    assert_authorize, assert_can_accept_bytes, build_object_key, decide_complete,
-    sanitize_file_name, should_mark_orphaned, UploadError, UploadStatus, DEFAULT_UPLOAD_TTL_SECS,
-    MAX_UPLOAD_BYTES,
+    assert_authorize, assert_authorize_with_limit, assert_can_accept_bytes, build_object_key,
+    decide_complete, sanitize_file_name, should_mark_orphaned, UploadError, UploadStatus,
+    DEFAULT_UPLOAD_TTL_SECS, MAX_PRESIGNED_UPLOAD_BYTES, MAX_UPLOAD_BYTES,
 };
 
 use domain::ProductCode;

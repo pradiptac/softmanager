@@ -2,7 +2,10 @@
 
 use thiserror::Error;
 
-pub const MAX_UPLOAD_BYTES: u64 = 100 * 1024 * 1024; // Worker-path / default policy
+/// Hard cap for Worker-proxied PUT (`/uploads/:id/content`).
+pub const MAX_UPLOAD_BYTES: u64 = 100 * 1024 * 1024;
+/// Cap for direct-to-R2 presigned PUT (browser → R2).
+pub const MAX_PRESIGNED_UPLOAD_BYTES: u64 = 5 * 1024 * 1024 * 1024;
 pub const DEFAULT_UPLOAD_TTL_SECS: i64 = 15 * 60;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -108,12 +111,21 @@ pub fn assert_authorize(
     content_type: &str,
     expected_size: Option<u64>,
 ) -> Result<String, UploadError> {
+    assert_authorize_with_limit(file_name, content_type, expected_size, MAX_UPLOAD_BYTES)
+}
+
+pub fn assert_authorize_with_limit(
+    file_name: &str,
+    content_type: &str,
+    expected_size: Option<u64>,
+    max_bytes: u64,
+) -> Result<String, UploadError> {
     let safe = sanitize_file_name(file_name)?;
     if !allow_content_type(content_type) {
         return Err(UploadError::BadContentType);
     }
     if let Some(sz) = expected_size {
-        if sz > MAX_UPLOAD_BYTES {
+        if sz > max_bytes {
             return Err(UploadError::TooLarge);
         }
     }

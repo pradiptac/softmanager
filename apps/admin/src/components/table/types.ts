@@ -48,6 +48,8 @@ export type ResourceTableProps<T> = {
   loading?: boolean
   emptyTitle?: string
   message?: string
+  /** Extra actions shown in the selection bar (selected ids passed in). */
+  selectionActions?: (selectedIds: string[], clear: () => void) => ReactNode
   /** Called when Import is confirmed with parsed text */
   onImport?: (text: string, format: 'csv' | 'json') => void | Promise<void>
   /** Hide Import button entirely */
