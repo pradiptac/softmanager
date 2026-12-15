@@ -57,8 +57,12 @@ crons = ["15 * * * *"]
 [env.staging.vars]
 ALLOWED_ORIGINS = "https://admin-staging.iotware.store,https://softmanager-admin-staging.pages.dev"
 LEASE_SIGNING_KEY_ID = "lease-signing-staging-1"
+ADMIN_PUBLIC_BASE_URL = "https://admin-staging.iotware.store"
+PASSWORD_RESET_FROM = "Softmanager <noreply@iotware.store>"
 # Do not set PASSWORD_RESET_RETURN_TOKEN or ALLOW_DEV_SECRET_FALLBACK on staging.
-# Password reset tokens must be delivered out-of-band (mailer/webhook), not in JSON.
+# Delivery: wrangler secret put RESEND_API_KEY --env staging
+#   and/or PASSWORD_RESET_WEBHOOK_URL (+ optional PASSWORD_RESET_WEBHOOK_SECRET).
+# Ops alerts: wrangler secret put OPS_ALERT_WEBHOOK --env staging
 
 [[env.staging.d1_databases]]
 binding = "DB"
@@ -81,8 +85,13 @@ crons = ["15 * * * *"]
 REQUIRE_ADMIN_MFA = "1"
 ALLOWED_ORIGINS = "https://admin.iotware.store,https://softmanager-admin-prod.pages.dev"
 LEASE_SIGNING_KEY_ID = "lease-signing-prod-1"
+ADMIN_PUBLIC_BASE_URL = "https://admin.iotware.store"
+PASSWORD_RESET_FROM = "Softmanager <noreply@iotware.store>"
 # Never set ALLOW_POC_ROUTES, ALLOW_DEV_SECRET_FALLBACK, or PASSWORD_RESET_RETURN_TOKEN
 # in production. Reset tokens must not appear in API responses.
+# Delivery: wrangler secret put RESEND_API_KEY --env production
+#   and/or PASSWORD_RESET_WEBHOOK_URL (+ optional PASSWORD_RESET_WEBHOOK_SECRET).
+# Ops alerts: wrangler secret put OPS_ALERT_WEBHOOK --env production
 
 [[env.production.d1_databases]]
 binding = "DB"

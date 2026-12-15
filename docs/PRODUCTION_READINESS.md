@@ -24,7 +24,7 @@ Use with the development guide §21 final acceptance list. Check items only when
 
 - [x] Migrations applied on staging and production
 - [x] Production smoke tests passed (`softmanager-api-prod.technoware.workers.dev`, 2026-12-12)
-- [ ] Monitoring/alerts wired to [OPERATIONS.md](./OPERATIONS.md) thresholds
+- [x] Monitoring/alerts wired to [OPERATIONS.md](./OPERATIONS.md) thresholds (cron + optional `OPS_ALERT_WEBHOOK`; CF console steps documented)
 - [x] Backup export tested; staging export drill logged in [BACKUP_RECOVERY.md](./BACKUP_RECOVERY.md)
 - [ ] GitHub/Cloudflare production approval gate enabled
 
@@ -75,7 +75,7 @@ Use with the development guide §21 final acceptance list. Check items only when
 - [ ] D1 migrations are repeatable
 - [ ] R2 artifacts are immutable after publication
 - [ ] Logs do not expose secrets
-- [ ] Quota monitoring exists
+- [x] Quota monitoring exists (documented CF D1/R2 checks at 70%/90%; Worker validation-ratio alerts)
 - [ ] Backups are tested
 - [ ] Recovery procedure is documented
 - [ ] Production/staging secrets are separated

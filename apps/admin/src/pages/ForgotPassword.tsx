@@ -77,8 +77,9 @@ export function ForgotPasswordPage() {
           </div>
         ) : message ? (
           <p className="muted" style={{ marginTop: '0.75rem' }}>
-            If email delivery is not configured, ask an operator to run the admin bootstrap
-            break-glass script or deliver the reset token out-of-band.
+            Check your email for a reset link when mail delivery is configured (Resend or webhook).
+            If nothing arrives, ask an operator to confirm <code>RESEND_API_KEY</code> / webhook
+            secrets, or use the bootstrap break-glass script.
           </p>
         ) : null}
         <p className="muted" style={{ marginTop: '1rem' }}>

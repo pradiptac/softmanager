@@ -55,7 +55,7 @@ curl -fsS -o /dev/null -w '%{http_code}\n' "$BASE/poc/d1"   # expect 404
 
 ## Status (2026-12-12)
 
-Staging and production D1/R2 are provisioned, migrations applied through the latest `database/migrations` (include `0010_mfa_challenge_attempts` on next deploy), distinct secrets set, Workers + admin Pages deployed, CORS allowlisted, smoke passed, and a staging D1 export drill logged. Remaining: GitHub Environment reviewers for CI deploys; mailer for password reset. See [ACCEPTANCE.md](./ACCEPTANCE.md).
+Staging and production D1/R2 are provisioned, migrations applied through the latest `database/migrations` (include `0010_mfa_challenge_attempts` on next deploy), distinct secrets set, Workers + admin Pages deployed, CORS allowlisted, smoke passed, and a staging D1 export drill logged. Password-reset mailer/webhook and ops alert hooks are implemented — set `RESEND_API_KEY` / `PASSWORD_RESET_WEBHOOK_URL` and `OPS_ALERT_WEBHOOK` per env (see [PASSWORD_RESET.md](./PASSWORD_RESET.md), [OPERATIONS.md](./OPERATIONS.md)). Remaining: GitHub Environment reviewers for CI deploys. See [ACCEPTANCE.md](./ACCEPTANCE.md).
 
 | Surface | URL |
 | --- | --- |
