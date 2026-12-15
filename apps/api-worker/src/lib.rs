@@ -207,6 +207,7 @@ async fn fetch(req: Request, env: Env, _ctx: Context) -> Result<Response> {
         )
         .get_async("/api/v1/admin/uploads", admin_uploads::list_uploads)
         .post_async("/api/v1/admin/uploads/authorize", admin_uploads::authorize_upload)
+        .post_async("/api/v1/admin/uploads/purge", admin_uploads::purge_uploads)
         .put_async(
             "/api/v1/admin/uploads/:id/content",
             admin_uploads::put_upload_content,

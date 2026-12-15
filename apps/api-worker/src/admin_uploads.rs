@@ -4,8 +4,8 @@ use auth_core::{hash_session_token, new_session_token};
 use crypto_core::{presign_r2_url, sha256_hex, R2PresignConfig};
 use serde::{Deserialize, Serialize};
 use update_core::{
-    assert_authorize, assert_can_accept_bytes, build_object_key, decide_complete, UploadStatus,
-    DEFAULT_UPLOAD_TTL_SECS, MAX_UPLOAD_BYTES,
+    assert_authorize_with_limit, assert_can_accept_bytes, build_object_key, decide_complete,
+    UploadStatus, DEFAULT_UPLOAD_TTL_SECS, MAX_PRESIGNED_UPLOAD_BYTES, MAX_UPLOAD_BYTES,
 };
 use worker::*;
 
@@ -85,12 +85,27 @@ struct UploadRow {
 
 pub async fn authorize_upload(mut req: Request, ctx: RouteContext<()>) -> Result<Response> {
     let db = ctx.env.d1("DB")?;
-    let session = match require_permission(&db, &req, &ctx.env, "products.write").await {
+    let session = match require_permission(&db, &req, &ctx.env, "releases.write").await {
         Ok(s) => s,
         Err(res) => return Ok(res),
     };
     let body: AuthorizeBody = req.json().await?;
-    let safe = match assert_authorize(&body.file_name, &body.content_type, body.expected_size) {
+
+    let access = env_str(&ctx.env, "R2_ACCESS_KEY_ID");
+    let secret = env_str(&ctx.env, "R2_SECRET_ACCESS_KEY");
+    let account = env_str(&ctx.env, "R2_ACCOUNT_ID");
+    let presign_ready = access.is_some() && secret.is_some() && account.is_some();
+    let size_cap = if presign_ready {
+        MAX_PRESIGNED_UPLOAD_BYTES
+    } else {
+        MAX_UPLOAD_BYTES
+    };
+    let safe = match assert_authorize_with_limit(
+        &body.file_name,
+        &body.content_type,
+        body.expected_size,
+        size_cap,
+    ) {
         Ok(s) => s,
         Err(e) => return Response::error(e.to_string(), 400),
     };
@@ -112,7 +127,9 @@ pub async fn authorize_upload(mut req: Request, ctx: RouteContext<()>) -> Result
     let object_key = build_object_key(&product.product_code, &upload_id, &safe);
     let token = new_session_token().map_err(|e| Error::RustError(e.to_string()))?;
     let token_hash = hash_session_token(&token);
-    let expires_at = format!("{}", now_ms() + DEFAULT_UPLOAD_TTL_SECS * 1000);
+    // Store expires_at as ISO so list/orphan comparisons match created_at style.
+    let expires_ms = now_ms() + DEFAULT_UPLOAD_TTL_SECS * 1000;
+    let expires_at = crate::timefmt::ms_to_iso(expires_ms);
     let now = now_iso();
 
     if let Some(sz) = body.expected_size {
@@ -160,9 +177,6 @@ pub async fn authorize_upload(mut req: Request, ctx: RouteContext<()>) -> Result
         .await?;
     }
 
-    let access = env_str(&ctx.env, "R2_ACCESS_KEY_ID");
-    let secret = env_str(&ctx.env, "R2_SECRET_ACCESS_KEY");
-    let account = env_str(&ctx.env, "R2_ACCOUNT_ID");
     let bucket =
         env_str(&ctx.env, "R2_BUCKET_NAME").unwrap_or_else(|| "softmanager-poc-artifacts".into());
 
@@ -186,7 +200,7 @@ pub async fn authorize_upload(mut req: Request, ctx: RouteContext<()>) -> Result
             upload_id,
             object_key,
             expires_at,
-            max_bytes: MAX_UPLOAD_BYTES,
+            max_bytes: MAX_PRESIGNED_UPLOAD_BYTES,
             upload_url: Some(url),
             worker_upload_path: None,
             upload_token: None,
@@ -233,7 +247,7 @@ pub async fn put_upload_content(mut req: Request, ctx: RouteContext<()>) -> Resu
         return Response::error("not found", 404);
     };
     let status = UploadStatus::parse(&row.status).unwrap_or(UploadStatus::Failed);
-    let exp = row.expires_at.parse::<i64>().unwrap_or(0);
+    let exp = crate::timefmt::parse_ms(&row.expires_at).unwrap_or(0);
     if let Err(e) = assert_can_accept_bytes(status, now_ms(), exp) {
         return Response::error(e.to_string(), 401);
     }
@@ -295,7 +309,7 @@ pub async fn put_upload_content(mut req: Request, ctx: RouteContext<()>) -> Resu
 
 pub async fn complete_upload(req: Request, ctx: RouteContext<()>) -> Result<Response> {
     let db = ctx.env.d1("DB")?;
-    if let Err(res) = require_permission(&db, &req, &ctx.env, "products.write").await {
+    if let Err(res) = require_permission(&db, &req, &ctx.env, "releases.write").await {
         return Ok(res);
     }
     let id = ctx.param("id").cloned().unwrap_or_default();
@@ -383,16 +397,8 @@ pub async fn list_uploads(req: Request, ctx: RouteContext<()>) -> Result<Respons
     if let Err(res) = require_permission(&db, &req, &ctx.env, "products.read").await {
         return Ok(res);
     }
-    // Opportunistic orphan marking
-    let now = now_iso();
-    let _ = db
-        .prepare(
-            "UPDATE artifact_uploads SET status = 'orphaned'
-             WHERE status IN ('pending','uploaded') AND expires_at < ?1",
-        )
-        .bind(&[now.into()])?
-        .run()
-        .await;
+    // Opportunistic orphan marking. expires_at may be ISO (new) or epoch-millis (legacy).
+    mark_orphans(&db).await?;
 
     #[derive(Deserialize, Serialize)]
     struct Row {
@@ -410,7 +416,7 @@ pub async fn list_uploads(req: Request, ctx: RouteContext<()>) -> Result<Respons
         .prepare(
             "SELECT id, product_id, object_key, file_name, status, actual_sha256, actual_size,
                     expires_at, created_at
-             FROM artifact_uploads ORDER BY created_at DESC LIMIT 50",
+             FROM artifact_uploads ORDER BY created_at DESC LIMIT 200",
         )
         .all()
         .await?
@@ -420,4 +426,108 @@ pub async fn list_uploads(req: Request, ctx: RouteContext<()>) -> Result<Respons
         items: Vec<Row>,
     }
     Response::from_json(&List { items: rows })
+}
+
+async fn mark_orphans(db: &D1Database) -> Result<()> {
+    let now = now_ms();
+    // ISO cutoff catches ISO-stored expiry; millis cutoff catches legacy rows.
+    let iso_cutoff = crate::timefmt::ms_to_iso(now);
+    let ms_cutoff = format!("{now}");
+    let _ = db
+        .prepare(
+            "UPDATE artifact_uploads SET status = 'orphaned'
+             WHERE status IN ('pending','uploaded')
+               AND (
+                 (expires_at LIKE '%T%' AND expires_at < ?1)
+                 OR (expires_at NOT LIKE '%T%' AND expires_at < ?2)
+               )",
+        )
+        .bind(&[iso_cutoff.into(), ms_cutoff.into()])?
+        .run()
+        .await;
+    Ok(())
+}
+
+#[derive(Deserialize)]
+struct PurgeBody {
+    #[serde(default)]
+    ids: Vec<String>,
+    /// When true, purge every orphaned/failed/expired row (ignores ids).
+    #[serde(default)]
+    all_stale: bool,
+}
+
+/// Delete orphaned / failed / expired upload rows and their R2 objects.
+pub async fn purge_uploads(mut req: Request, ctx: RouteContext<()>) -> Result<Response> {
+    let db = ctx.env.d1("DB")?;
+    if let Err(res) = require_permission(&db, &req, &ctx.env, "releases.write").await {
+        return Ok(res);
+    }
+    let body: PurgeBody = req.json().await.unwrap_or(PurgeBody {
+        ids: Vec::new(),
+        all_stale: false,
+    });
+    mark_orphans(&db).await?;
+
+    #[derive(Deserialize)]
+    struct KeyRow {
+        id: String,
+        object_key: String,
+        status: String,
+    }
+
+    let rows: Vec<KeyRow> = if body.all_stale {
+        db.prepare(
+            "SELECT id, object_key, status FROM artifact_uploads
+             WHERE status IN ('orphaned','failed','expired')
+             ORDER BY created_at DESC LIMIT 500",
+        )
+        .all()
+        .await?
+        .results::<KeyRow>()?
+    } else if body.ids.is_empty() {
+        Vec::new()
+    } else {
+        let mut out = Vec::new();
+        for id in &body.ids {
+            if let Some(row) = db
+                .prepare("SELECT id, object_key, status FROM artifact_uploads WHERE id = ?1")
+                .bind(&[id.clone().into()])?
+                .first::<KeyRow>(None)
+                .await?
+            {
+                if matches!(
+                    row.status.as_str(),
+                    "orphaned" | "failed" | "expired" | "pending" | "uploaded"
+                ) {
+                    out.push(row);
+                }
+            }
+        }
+        out
+    };
+
+    let bucket = ctx.env.bucket("ARTIFACTS")?;
+    let mut deleted = 0u32;
+    let mut r2_errors = 0u32;
+    for row in &rows {
+        if bucket.delete(&row.object_key).await.is_err() {
+            r2_errors += 1;
+        }
+        db.prepare("DELETE FROM artifact_uploads WHERE id = ?1")
+            .bind(&[row.id.clone().into()])?
+            .run()
+            .await?;
+        deleted += 1;
+    }
+
+    #[derive(Serialize)]
+    struct Out {
+        deleted: u32,
+        r2_delete_errors: u32,
+    }
+    Response::from_json(&Out {
+        deleted,
+        r2_delete_errors: r2_errors,
+    })
 }

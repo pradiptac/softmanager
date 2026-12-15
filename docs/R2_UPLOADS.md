@@ -5,9 +5,9 @@
 1. Admin calls `POST /api/v1/admin/uploads/authorize` with `product_id`, `file_name`, `content_type`, optional `expected_size` / `expected_sha256`.
 2. Server generates `object_key` (`artifacts/{PRODUCT}/{upload_id}/{safe_name}`) — clients never choose keys.
 3. Upload bytes:
-   - **Presigned mode** (when `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_ACCOUNT_ID` are set): `PUT` directly to the returned `upload_url`.
-   - **Worker mode** (default for PoC without S3 API tokens): `PUT /api/v1/admin/uploads/{id}/content` with `Authorization: Bearer {upload_token}` (size capped at 100 MiB).
-4. Admin calls `POST /api/v1/admin/uploads/{id}/complete` — Worker verifies object existence via the R2 binding, recomputes SHA-256, checks size/checksum, marks `verified`.
+   - **Presigned mode** (when `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_ACCOUNT_ID` are set): `PUT` directly to the returned `upload_url` (up to 5 GiB). Requires R2 bucket CORS for the admin origin.
+   - **Worker mode** (no S3 API tokens): `PUT /api/v1/admin/uploads/{id}/content` with `Authorization: Bearer {upload_token}` (hard-capped at **100 MiB** — too small for most installers).
+4. Admin calls `POST /api/v1/admin/uploads/{id}/complete` — Worker verifies object existence via the R2 binding, recomputes SHA-256, checks size/checksum, marks `verified`. Authorize/complete require `releases.write`.
 
 Unverified objects are never treated as published release files (Phase 11 attaches verified uploads to releases).
 
@@ -33,7 +33,14 @@ Worker-mode uploads same-origin to the API host and do not need R2 CORS.
 
 ## Orphans
 
-Pending/uploaded sessions past `expires_at` are marked `orphaned` on list. Operators can delete corresponding R2 keys out-of-band; automated GC can follow.
+Pending/uploaded sessions past `expires_at` are marked `orphaned` when the uploads list is loaded.
+`expires_at` is stored as ISO-8601 (legacy rows may still be epoch-millis; both are handled).
+
+Cleanup in admin **Uploads**:
+
+- Select rows → **Delete selected**, or **Purge all stale**
+- API: `POST /api/v1/admin/uploads/purge` with `{ "ids": ["…"] }` or `{ "all_stale": true }`
+  (`releases.write`). Deletes D1 rows and best-effort R2 objects.
 
 ## Threat notes
 
