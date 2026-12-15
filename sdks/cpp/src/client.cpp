@@ -94,7 +94,8 @@ void SoftmanagerClient::refresh_public_keys() {
   }
 }
 
-ActivateResponse SoftmanagerClient::activate(const std::string& license_key) {
+ActivateResponse SoftmanagerClient::activate(const std::string& license_key,
+                                             const std::string& email) {
   nlohmann::json device = {{"device_id", device_.device_id},
                            {"fingerprint_hash", device_.fingerprint_hash}};
   if (device_.name) device["name"] = *device_.name;
@@ -105,6 +106,7 @@ ActivateResponse SoftmanagerClient::activate(const std::string& license_key) {
                          {"license_key", license_key},
                          {"device", device},
                          {"sdk_version", "0.1.0"}};
+  if (!email.empty()) body["email"] = email;
   auto raw = post_json("/api/v1/licenses/activate", body);
   auto j = nlohmann::json::parse(raw);
   ActivateResponse out;

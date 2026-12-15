@@ -273,6 +273,7 @@ export function LicensesPage() {
             {customers.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.customer_code} — {c.company_name}
+                {c.email ? ` (${c.email})` : ''}
               </option>
             ))}
           </select>

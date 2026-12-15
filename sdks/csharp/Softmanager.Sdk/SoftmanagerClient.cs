@@ -75,7 +75,10 @@ public sealed class SoftmanagerClient : IDisposable
     public void RegisterPublicKey(string keyId, string publicKeyHex) =>
         _publicKeys[keyId] = publicKeyHex;
 
-    public async Task<ActivateLicenseResponse> ActivateAsync(string licenseKey, CancellationToken ct = default)
+    public async Task<ActivateLicenseResponse> ActivateAsync(
+        string licenseKey,
+        string email,
+        CancellationToken ct = default)
     {
         var url = $"{_options.BaseUrl.TrimEnd('/')}/api/v1/licenses/activate";
         var body = new ActivateLicenseRequest
@@ -83,6 +86,7 @@ public sealed class SoftmanagerClient : IDisposable
             ProductCode = _options.ProductCode,
             LicenseKey = licenseKey,
             Device = _device,
+            Email = string.IsNullOrWhiteSpace(email) ? null : email.Trim().ToLowerInvariant(),
             SdkVersion = SdkVersion,
         };
         var res = await PostJsonAsync<ActivateLicenseResponse>(url, body, ct).ConfigureAwait(false);

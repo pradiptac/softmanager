@@ -17,6 +17,7 @@ export function CustomersPage() {
   const [items, setItems] = useState<Customer[]>([])
   const [code, setCode] = useState('')
   const [company, setCompany] = useState('')
+  const [email, setEmail] = useState('')
   const [message, setMessage] = useState('')
   const [open, setOpen] = useState(false)
 
@@ -33,7 +34,11 @@ export function CustomersPage() {
     setMessage('')
     const res = await apiJson('/api/v1/admin/customers', {
       method: 'POST',
-      body: JSON.stringify({ customer_code: code, company_name: company }),
+      body: JSON.stringify({
+        customer_code: code,
+        company_name: company,
+        email: email.trim(),
+      }),
     })
     if (!res.ok) {
       setMessage(errMessage(res.data, res.status))
@@ -41,6 +46,7 @@ export function CustomersPage() {
     }
     setCode('')
     setCompany('')
+    setEmail('')
     setOpen(false)
     setMessage('Customer created')
     await load()
@@ -67,6 +73,13 @@ export function CustomersPage() {
       primary: true,
       cell: (r) => r.company_name,
       value: (r) => r.company_name,
+    },
+    {
+      id: 'email',
+      header: 'email',
+      primary: true,
+      cell: (r) => r.email ?? '—',
+      value: (r) => r.email ?? '',
     },
     {
       id: 'status',
@@ -118,6 +131,16 @@ export function CustomersPage() {
         <label>
           Company name
           <input value={company} onChange={(e) => setCompany(e.target.value)} required />
+        </label>
+        <label>
+          Registered email
+          <input
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+            autoComplete="email"
+          />
         </label>
       </CreateDialog>
     </>

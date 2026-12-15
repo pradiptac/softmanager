@@ -31,8 +31,8 @@ Create a product in the admin panel (**Products**) and note the immutable `produ
 ## 3. License lifecycle (online)
 
 1. Operator issues a license for a customer + product (**Licenses**). Plaintext key is shown **once**.
-2. App calls `POST /api/v1/licenses/activate` with license key + stable `device_id`.
-3. Periodically call `POST /api/v1/licenses/validate` (or SDK equivalent).
+2. App calls `POST /api/v1/licenses/activate` with license key + **registered customer email** + stable `device_id` / fingerprint.
+3. Periodically call `POST /api/v1/licenses/validate` (or SDK equivalent) — e.g. on launch and every few hours using `next_validation_after`.
 4. On uninstall / seat reclaim, call deactivate.
 
 Seat limits and license status (active / suspended / revoked) are enforced server-side.
@@ -49,8 +49,8 @@ Never ship private signing seeds. Clients only store public keys + the lease blo
 
 ## 5. Updates
 
-1. `POST /api/v1/updates/check` with activation, product, current version, platform, architecture, channel.
-2. If eligible, authorize download; fetch installer/patch from the short-lived R2 URL.
+1. `POST /api/v1/updates/check` with activation, product, current version, platform, architecture, channel (manual button and/or automatic timer in your app).
+2. If eligible, `download-authorize`; the client **GETs a short-lived presigned R2 URL** (not via Worker proxy). Requires R2 S3 API secrets on the Worker.
 3. Verify SHA-256 before apply. Prefer the Softmanager updater flow for staging/rollback ([UPDATER.md](./UPDATER.md)).
 
 Differentials use the `sm-delta-v1` envelope when published ([DIFFERENTIALS.md](./DIFFERENTIALS.md)).

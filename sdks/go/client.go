@@ -81,12 +81,13 @@ func (c *Client) RefreshPublicKeys(ctx context.Context) error {
 	return nil
 }
 
-func (c *Client) Activate(ctx context.Context, licenseKey string) (*ActivateLicenseResponse, error) {
+func (c *Client) Activate(ctx context.Context, licenseKey, email string) (*ActivateLicenseResponse, error) {
 	url := strings.TrimRight(c.cfg.BaseURL, "/") + "/api/v1/licenses/activate"
 	body := ActivateLicenseRequest{
 		ProductCode: c.cfg.ProductCode,
 		LicenseKey:  licenseKey,
 		Device:      c.device,
+		Email:       strings.TrimSpace(strings.ToLower(email)),
 		SDKVersion:  sdkVersion,
 	}
 	var out ActivateLicenseResponse

@@ -480,8 +480,13 @@ components:
         product_code: { type: string }
         license_key: { type: string }
         device: { $ref: "#/components/schemas/DeviceInfo" }
+        email:
+          type: string
+          format: email
+          description: Required when the license customer has an email; must match (case-insensitive)
         application_version: { type: string }
         sdk_version: { type: string }
+        user_id: { type: string }
     LeaseClaims:
       type: object
       required:
@@ -715,12 +720,12 @@ components:
         page: { $ref: "#/components/schemas/PageMeta" }
     CreateCustomerRequest:
       type: object
-      required: [customer_code, company_name]
+      required: [customer_code, company_name, email]
       properties:
         customer_code: { type: string }
         company_name: { type: string }
         contact_name: { type: string }
-        email: { type: string }
+        email: { type: string, format: email }
         phone: { type: string }
         notes: { type: string }
     CustomerResponse:

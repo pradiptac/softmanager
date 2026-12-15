@@ -32,7 +32,7 @@ using var client = new SoftmanagerClient(
     new MemoryLeaseStore());
 
 await client.RefreshPublicKeysAsync();
-await client.ActivateAsync("LICENSE-KEY");
+await client.ActivateAsync("LICENSE-KEY", "customer@example.com");
 client.ValidateOffline(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
 await client.CheckUpdateAsync("1.0.0", "windows", "x86_64");
 ```

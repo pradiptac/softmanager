@@ -19,7 +19,7 @@ client := softmanager.NewClient(
   softmanager.NewMemoryLeaseStore(),
 )
 _ = client.RefreshPublicKeys(ctx)
-_, _ = client.Activate(ctx, licenseKey)
+_, _ = client.Activate(ctx, licenseKey, "customer@example.com")
 _, _ = client.ValidateOffline(time.Now().UnixMilli())
 ```
 

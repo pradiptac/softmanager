@@ -52,12 +52,18 @@ export function HelpIntegrationPage() {
         <h2>3. Online license lifecycle</h2>
         <ol className="guide-steps">
           <li>
-            Issue a license under <Link to="/licenses">Licenses</Link>. Copy the plaintext key once.
+            Create the customer with a registered email under{' '}
+            <Link to="/customers">Customers</Link>, then issue a license under{' '}
+            <Link to="/licenses">Licenses</Link>. Copy the plaintext key once.
           </li>
           <li>
-            App calls activate with license key + a stable device id (survives app upgrades).
+            App calls activate with license key + registered email + a stable device id (survives
+            app upgrades).
           </li>
-          <li>Periodically validate; deactivate when reclaiming a seat.</li>
+          <li>
+            Periodically validate (launch and/or timer using <code>next_validation_after</code>);
+            deactivate when reclaiming a seat.
+          </li>
         </ol>
         <p className="muted">Seat limits and suspend/revoke are enforced on the server.</p>
       </section>
@@ -74,8 +80,14 @@ export function HelpIntegrationPage() {
       <section className="panel">
         <h2>5. Updates</h2>
         <ol className="guide-steps">
-          <li>Check for updates with activation, version, platform, architecture, and channel.</li>
-          <li>Authorize download; fetch from the short-lived R2 URL.</li>
+          <li>
+            Check for updates manually or on a timer with activation, version, platform,
+            architecture, and channel.
+          </li>
+          <li>
+            Authorize download; the app GETs a short-lived <strong>presigned R2</strong> URL
+            directly (not through the Worker).
+          </li>
           <li>Verify SHA-256 before apply; fall back to full installer if a patch fails.</li>
         </ol>
       </section>

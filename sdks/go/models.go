@@ -50,6 +50,7 @@ type ActivateLicenseRequest struct {
 	ProductCode        string     `json:"product_code"`
 	LicenseKey         string     `json:"license_key"`
 	Device             DeviceInfo `json:"device"`
+	Email              string     `json:"email,omitempty"`
 	ApplicationVersion string     `json:"application_version,omitempty"`
 	SDKVersion         string     `json:"sdk_version,omitempty"`
 }

@@ -1,17 +1,18 @@
 ﻿using Softmanager.Sdk;
 
 // Sample: activate → offline validate → check updates.
-// Usage: Softmanager.Sdk.Sample <baseUrl> <productCode> <licenseKey>
+// Usage: Softmanager.Sdk.Sample <baseUrl> <productCode> <licenseKey> <email>
 
-if (args.Length < 3)
+if (args.Length < 4)
 {
-    Console.Error.WriteLine("Usage: Softmanager.Sdk.Sample <baseUrl> <productCode> <licenseKey>");
+    Console.Error.WriteLine("Usage: Softmanager.Sdk.Sample <baseUrl> <productCode> <licenseKey> <email>");
     return 2;
 }
 
 var baseUrl = args[0];
 var product = args[1];
 var key = args[2];
+var email = args[3];
 
 var device = new DeviceInfo
 {
@@ -28,7 +29,7 @@ using var client = new SoftmanagerClient(
     new MemoryLeaseStore());
 
 await client.RefreshPublicKeysAsync();
-var act = await client.ActivateAsync(key);
+var act = await client.ActivateAsync(key, email);
 Console.WriteLine($"activated {act.ActivationId} status={act.Status}");
 
 var offline = client.ValidateOffline(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());

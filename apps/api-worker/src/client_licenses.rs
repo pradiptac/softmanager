@@ -146,6 +146,16 @@ struct LicenseLookup {
     #[serde(default)]
     grace_days: Option<f64>,
     product_code: String,
+    #[serde(default)]
+    customer_email: Option<String>,
+}
+
+fn normalize_email(raw: &str) -> String {
+    raw.trim().to_ascii_lowercase()
+}
+
+fn email_required() -> Result<Response> {
+    Response::error("EMAIL_REQUIRED", 400)
 }
 
 #[derive(Deserialize)]
@@ -168,9 +178,11 @@ async fn lookup_license(
 ) -> Result<Option<LicenseLookup>> {
     db.prepare(
         "SELECT l.id, l.product_id, l.license_type, l.status, l.starts_at, l.expires_at,
-                l.activation_limit, l.user_limit, l.grace_days, p.product_code
+                l.activation_limit, l.user_limit, l.grace_days, p.product_code,
+                NULLIF(TRIM(c.email), '') AS customer_email
          FROM licenses l
          JOIN products p ON p.id = l.product_id
+         JOIN customers c ON c.id = l.customer_id
          WHERE l.license_key_hash = ?1 AND UPPER(p.product_code) = UPPER(?2)",
     )
     .bind(&[key_hash.into(), product_code.into()])?
@@ -197,6 +209,29 @@ pub async fn activate(mut req: Request, ctx: RouteContext<()>) -> Result<Respons
         let _ = record_attempt(&db, fp, false).await;
         return invalid_license();
     };
+
+    // When the customer record has an email, activation must supply the same address.
+    let registered = lic
+        .customer_email
+        .as_deref()
+        .map(normalize_email)
+        .filter(|s| !s.is_empty());
+    if let Some(expected) = registered {
+        let provided = body
+            .email
+            .as_deref()
+            .map(normalize_email)
+            .filter(|s| !s.is_empty());
+        let Some(provided) = provided else {
+            let _ = record_attempt(&db, fp, false).await;
+            return email_required();
+        };
+        if provided != expected {
+            let _ = record_attempt(&db, fp, false).await;
+            let _ = record_event(&db, &lic.id, None, "activation.denied", "email_mismatch").await;
+            return invalid_license();
+        }
+    }
 
     let Some(status) = LicenseStatus::parse(&lic.status) else {
         let _ = record_attempt(&db, fp, false).await;
