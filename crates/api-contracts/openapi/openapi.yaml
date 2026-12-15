@@ -339,6 +339,31 @@ paths:
                 $ref: "#/components/schemas/CustomerResponse"
         default:
           $ref: "#/components/responses/Error"
+  /api/v1/admin/customers/{id}:
+    post:
+      tags: [admin]
+      summary: Update customer (email, company, status)
+      operationId: updateCustomer
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateCustomerRequest"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerResponse"
+        default:
+          $ref: "#/components/responses/Error"
 
   /api/v1/admin/licenses:
     get:
@@ -728,6 +753,16 @@ components:
         email: { type: string, format: email }
         phone: { type: string }
         notes: { type: string }
+    UpdateCustomerRequest:
+      type: object
+      required: [company_name, email]
+      properties:
+        company_name: { type: string }
+        email: { type: string, format: email }
+        contact_name: { type: string }
+        phone: { type: string }
+        notes: { type: string }
+        status: { type: string, enum: [active, inactive] }
     CustomerResponse:
       type: object
       required: [id, customer_code, company_name, status, created_at, updated_at]

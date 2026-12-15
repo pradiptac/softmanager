@@ -106,6 +106,10 @@ async fn fetch(req: Request, env: Env, _ctx: Context) -> Result<Response> {
         .post_async("/api/v1/admin/license-plans/:id", admin_ops::update_plan)
         .get_async("/api/v1/admin/customers", admin_catalog::list_customers)
         .post_async("/api/v1/admin/customers", admin_catalog::create_customer)
+        .post_async(
+            "/api/v1/admin/customers/:id",
+            admin_catalog::update_customer,
+        )
         .get_async("/api/v1/admin/licenses", admin_licenses::list_licenses)
         .post_async("/api/v1/admin/licenses", admin_licenses::issue_license)
         .get_async("/api/v1/admin/licenses/:id", admin_licenses::get_license)
