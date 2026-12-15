@@ -134,8 +134,8 @@ export function Shell() {
         }
         onClick={closeOverlays}
       >
-        <ItemIcon size={15} className="nav-ico" />
-        {(!rail || opts?.flyout) && <span className="nav-label">{item.label}</span>}
+        <ItemIcon size={rail && !opts?.flyout ? 16 : 15} className="nav-ico" />
+        <span className="nav-label">{item.label}</span>
       </NavLink>
     )
   }
@@ -159,6 +159,7 @@ export function Shell() {
           aria-haspopup="menu"
         >
           {GroupIcon ? <GroupIcon size={16} className="nav-ico" /> : null}
+          <span className="nav-label">{group.label}</span>
           <span className="rail-menu-caret" aria-hidden />
         </button>
         {showFlyout ? (
